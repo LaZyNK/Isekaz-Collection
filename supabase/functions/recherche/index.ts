@@ -178,19 +178,21 @@ function isbn13de(raw: string): string | null {
 }
 const propreT = (x: string) => { const y = clean(x.replace(/[\[\]«»"]/g, "")).replace(/^[\s.,:;/=-]+|[\s.,:;/=-]+$/g, ""); return y ? y[0].toUpperCase() + y.slice(1) : y; };
 
-async function bnf(q: string): Promise<Tome[]> {
+async function bnf(q: string, cql?: string): Promise<Tome[]> {
   const mots = q.toLowerCase().split(/\s+/).filter((m) => m.length > 1);
   const url = new URL("https://catalogue.bnf.fr/api/SRU");
   url.searchParams.set("version", "1.2"); url.searchParams.set("operation", "searchRetrieve");
-  url.searchParams.set("query", `bib.title all "${q.replace(/"/g, "")}" and bib.doctype any "a"`);
+  url.searchParams.set("query", cql ?? `bib.title all "${q.replace(/"/g, "")}" and bib.doctype any "a"`);
   url.searchParams.set("recordSchema", "unimarcxchange"); url.searchParams.set("maximumRecords", "100");
   let txt = "";
   try { const r = await fetch(url, { headers: { "User-Agent": "IsekazCollection/1.0" } }); if (!r.ok) return []; txt = await r.text(); }
   catch { return []; }
   const out: (Tome & { taille: string })[] = [];
+  const cible = cql?.match(/97[89]\d{10}/)?.[0]; // recherche par ISBN : la notice peut en porter plusieurs
   for (const rec of txt.split("<mxc:record").slice(1)) {
     const f = (t: string) => champs(rec, t);
-    const isbn = f("010").flatMap((x) => x.a ?? []).map(isbn13de).find(Boolean);
+    const isbns = f("010").flatMap((x) => x.a ?? []).map(isbn13de).filter(Boolean) as string[];
+    const isbn = (cible && isbns.includes(cible)) ? cible : isbns[0];
     if (!isbn) continue;
     const t200 = f("200"), titre = prem(t200, "a"), sous = prem(t200, "i") || prem(t200, "e");
     let n = numDe(prem(t200, "h")), serie = n ? titre : "";
@@ -245,7 +247,10 @@ async function enregistrer(tomes: Tome[]): Promise<number[]> {
   }
   const ids: number[] = [];
   for (const g of groupes.values()) {
-    const s = g[0];
+    const s0 = g[0];
+    // nom d'éditeur unifié comme en base (« Kana Éditions », « KANA » → « Kana ») : sinon une 2e fiche de la même série serait créée
+    const { data: canon } = await db.rpc("editeur_canonique", { nom: s0.editeur });
+    const s = { ...s0, editeur: typeof canon === "string" && canon ? canon : s0.editeur };
     // même série si le titre est identique à la ponctuation près (« Dr. Stone » = « Dr Stone »)
     const mot = (s.titre.match(/[\p{L}\p{N}]{2,}/u) ?? [s.titre])[0];
     const { data: cands } = await db.from("series").select("id, titre, edition").ilike("editeur", s.editeur).eq("langue", s.langue)
@@ -284,8 +289,31 @@ async function lireTome(isbn: string) {
   return data?.[0] ?? null;
 }
 
+// Même tome, autre ISBN (ancien tirage, réimpression) : l'ISBN est rattaché au tome déjà connu au lieu d'en créer un autre
+async function rattacher(isbn: string, t: Tome | null, ids: number[]) {
+  if (!t || await lireTome(isbn)) return;
+  for (const id of ids) {
+    let q = db.from("volumes").select("id, isbn_alt").eq("serie_id", id).eq("numero", t.numero);
+    q = t.variante ? q.eq("variante", t.variante) : q.is("variante", null);
+    const { data } = await q.limit(1);
+    const v = data?.[0];
+    if (v) { await db.from("volumes").update({ isbn_alt: [...new Set([...(v.isbn_alt ?? []), isbn])] }).eq("id", v.id); return; }
+  }
+}
+
 // Ajoute la série d'un ISBN (et ses autres tomes). Sans numéro de tome (one-shot, coffret…), il devient le n°1 de sa propre fiche.
+// La BnF d'abord (gratuite, sans quota, connaît tous les livres français), puis Google et Open Library.
 async function ajouterIsbn(isbn: string): Promise<number[]> {
+  if (isbn.startsWith("9782") || isbn.startsWith("97910")) {
+    const t = (await bnf("", `bib.isbn all "${isbn}"`)).find((x) => x.isbn13 === isbn);
+    if (t) {
+      const freres = (await bnf(t.titre)).filter((x) => normT(x.titre) === normT(t.titre) && normT(x.editeur) === normT(t.editeur)
+        && normT(x.edition ?? "") === normT(t.edition ?? "") && x.isbn13 !== isbn);
+      const ids = await enregistrer([t, ...freres]);
+      await rattacher(isbn, t, ids);
+      if (await lireTome(isbn)) return ids;
+    }
+  }
   let tomes = await google(`isbn:${isbn}`);
   if (!tomes.length) tomes = await openLibrary(isbn);
   if (!tomes.length) {
@@ -306,7 +334,9 @@ async function ajouterIsbn(isbn: string): Promise<number[]> {
   const liste = resoudreEditeurs(sansDoublons([t, ...autres])).filter((a) => a.titre.toLowerCase() === t.titre.toLowerCase());
   // le tome scanné est toujours gardé, même si son éditeur reste inconnu
   const scanne = liste.find((a) => a.isbn13 === isbn) ?? t;
-  return enregistrer([scanne, ...liste.filter((a) => a.isbn13 !== isbn && a.editeur === scanne.editeur)]);
+  const ids = await enregistrer([scanne, ...liste.filter((a) => a.isbn13 !== isbn && a.editeur === scanne.editeur)]);
+  await rattacher(isbn, scanne, ids);
+  return ids;
 }
 
 Deno.serve(async (req) => {

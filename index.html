@@ -666,7 +666,7 @@
       impFound: (n, t) => `<b>${n}</b> tome${n > 1 ? "s" : ""} reconnu${n > 1 ? "s" : ""} sur ${t} ligne${t > 1 ? "s" : ""} ou ISBN`,
       impDeja: n => `${n} déjà dans ta collection`, impMiss: n => `<b>${n}</b> ISBN inconnus du catalogue`,
       impUnk: n => `${n} ligne${n > 1 ? "s" : ""} non comprise${n > 1 ? "s" : ""}`,
-      impSearch: n => `🔎 Chercher les ${n} ISBN inconnus chez les éditeurs (lent)`, impSearching: (a, b) => `Recherche ${a} / ${b}…`,
+      impSearch: n => `🔎 Chercher les ${n} ISBN inconnus (BnF, Google…)`, impSearching: (a, b) => `Recherche ${a} / ${b}…`,
       impGo: n => `✓ Ajouter ${n} tome${n > 1 ? "s" : ""} à ma collection`, impDone: n => `${n} tomes ajoutés à ta collection ✓`,
       impWish: "Les mettre dans ma liste de souhaits plutôt que dans ma collection",
       accueil: "Accueil", heroGo: "Explorer le catalogue", heroScan: "📷 Scanner un tome", heroJoin: "Créer mon compte", heroMine: "Ma collection",
@@ -1123,10 +1123,16 @@
     if (ch) ch.onclick = async () => {
       ch.disabled = true; const bar = $("impRes").querySelector(".imp-bar"); bar.hidden = false;
       const reste = [...r.inconnus];
-      for (let i = 0; i < reste.length; i++) {
-        ch.textContent = t("impSearching", i + 1, reste.length); bar.firstElementChild.style.width = `${((i + 1) / reste.length) * 100}%`;
-        try { await fetch(`${URL_SB}/functions/v1/recherche`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isbn: reste[i] }) }); } catch { /* suivant */ }
-      }
+      // 4 recherches à la fois (BnF d'abord côté serveur : gratuit et sans quota)
+      let fait = 0, prochain = 0;
+      const ouvrier = async () => {
+        while (prochain < reste.length) {
+          const isbn = reste[prochain++];
+          try { await fetch(`${URL_SB}/functions/v1/recherche`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isbn }) }); } catch { /* suivant */ }
+          fait++; ch.textContent = t("impSearching", fait, reste.length); bar.firstElementChild.style.width = `${(fait / reste.length) * 100}%`;
+        }
+      };
+      await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier()]);
       const trouvesIci = await volumesParIsbn(reste);
       trouvesIci.forEach(({ v }) => r.trouves.set(v.id, { v, quantite: 1 }));
       r.inconnus = reste.filter(i => !trouvesIci.some(x => x.isbn === i));
