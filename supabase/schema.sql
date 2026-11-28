@@ -182,3 +182,6 @@ alter table public.series add column if not exists trous_maj timestamptz;
 alter table public.series add column if not exists nsfw boolean not null default false;
 alter table public.profiles add column if not exists anciens_pseudos text[] not null default '{}';
 -- + fonction public.signaler_nsfw(serie) pour les membres connectés, déclencheur profils_garder_ancien_pseudo
+
+-- ===== Outil de maintenance (migration « fusion_series_outil ») =====
+-- public.fusionner_series(de, vers) : regroupe deux séries (numéros en double → « autre tirage »), réservé à la clé serveur
