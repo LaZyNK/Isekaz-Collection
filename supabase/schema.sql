@@ -176,3 +176,4 @@ alter table public.series add column if not exists couv_maj timestamptz;
 -- ===== Tomes manquants (migration « series_a_trous ») : séries à numéros manquants, complétées chaque semaine par la BnF =====
 alter table public.series add column if not exists trous_maj timestamptz;
 -- + fonction public.series_a_trous(limite) réservée à la clé serveur (voir la migration dans Supabase)
+-- (migration « series_a_illustrer_nouveaux_tomes ») : une série revient dans la file des couvertures si elle reçoit de nouveaux tomes sans image
