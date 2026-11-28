@@ -379,6 +379,21 @@
   .crop-zone img { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; max-width: none; }
   .nsfw-gate { text-align: center; padding: 40px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); margin-top: 16px; }
   .nsfw-gate b { display: block; font-size: 40px; margin-bottom: 8px; }
+  .compteur { font-size: 12px; color: var(--muted); text-align: right; margin-top: 2px; }
+  .compteur.plein { color: var(--red); }
+  .md-aide { font-size: 12px; color: var(--muted); margin: 4px 0 0; line-height: 1.6; }
+  .md-aide code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
+  .bio { margin: 12px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .bio code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
+  .titre-prof { display: inline-block; margin-top: 4px; font-size: 13px; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid rgba(212,175,55,.55); color: var(--gold); background: rgba(212,175,55,.08); }
+  .rank .titre-prof { font-size: 11px; margin: 0 0 0 6px; padding: 1px 7px; }
+  .titres-choix { display: flex; flex-wrap: wrap; gap: 6px; }
+  .titres-choix label { cursor: pointer; }
+  .titres-choix input { display: none; }
+  .titres-choix span { display: inline-block; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; }
+  .titres-choix input:checked + span { border-color: var(--gold); color: var(--gold); background: rgba(212,175,55,.1); }
+  .titres-choix span.verrou { opacity: .35; }
   .lien-profil { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   .lien-profil code { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--sakura); word-break: break-all; }
   #impBody textarea { width: 100%; min-height: 150px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 13px/1.4 ui-monospace, monospace; }
@@ -540,6 +555,12 @@
       readMark: "📖 Marquer comme lu", readDone: "📖 Lu ✓", readL: "lus", readOf: (a, b) => `lus ${a} / ${b}`,
       tab_collection: "Collection", tab_pile: "Pile à lire", tab_souhaits: "Souhaits",
       pileHint: "Les tomes que tu possèdes mais n'as pas encore lus.", emptyPile: "Rien à lire : tu es à jour ! 🎉",
+      mdAide: "Mise en forme : <code>**gras**</code> <code>*italique*</code> <code>__souligné__</code> <code>~~barré~~</code> <code>`code`</code> <code>[lien](https://…)</code> — couleurs : <code>{rouge}texte{/}</code> (rouge, rose, or, bleu, vert, violet, orange, gris ou #ff66aa)",
+      titreL: "Titre affiché sous ton pseudo (débloqué par tes succès)", sansTitre: "Aucun",
+      titres: { t1: "Apprenti collectionneur", t10: "Lecteur curieux", t50: "Collectionneur", t100: "Bibliothécaire", t250: "Gardien des étagères",
+        t500: "Maître du manga", t1000: "Empereur des mangas", s5: "Explorateur", s20: "Aventurier des séries", s50: "Seigneur des séries",
+        c1: "Finisseur", c5: "Complétiste", l10: "Lecteur assidu", l100: "Dévoreur de tomes", pile0: "Esprit zen", d1: "Jumeau",
+        d10: "Roi des doubles", w10: "Grand rêveur", intl: "Globe-trotteur", g5: "Éclectique" },
       etatFini: "Édition terminée", etatCours: "Édition en cours", etatPause: "En pause au Japon", etatStop: "Arrêtée",
       plusEds: n => `+ ${n} autre${n > 1 ? "s" : ""} édition${n > 1 ? "s" : ""}`, plusSpe: n => `${n} édition${n > 1 ? "s" : ""} spéciale${n > 1 ? "s" : ""}`,
       plusCoffrets: n => `${n} coffret${n > 1 ? "s" : ""}`, nTomesSur: (a, b) => `${a} / ${b} tome${b > 1 ? "s" : ""}`,
@@ -671,6 +692,12 @@
         "Time Manipulation": "Time travel", "Super Power": "Superpowers", Idol: "Idols" },
       readMark: "📖 Mark as read", readDone: "📖 Read ✓", readL: "read", readOf: (a, b) => `read ${a} / ${b}`,
       tab_collection: "Collection", tab_pile: "To read", tab_souhaits: "Wishlist",
+      mdAide: "Formatting: <code>**bold**</code> <code>*italic*</code> <code>__underline__</code> <code>~~strike~~</code> <code>`code`</code> <code>[link](https://…)</code> — colours: <code>{red}text{/}</code> (red, pink, gold, blue, green, purple, orange, grey or #ff66aa)",
+      titreL: "Title shown under your name (unlocked by achievements)", sansTitre: "None",
+      titres: { t1: "Apprentice collector", t10: "Curious reader", t50: "Collector", t100: "Librarian", t250: "Keeper of shelves",
+        t500: "Manga master", t1000: "Manga emperor", s5: "Explorer", s20: "Series adventurer", s50: "Lord of series",
+        c1: "Finisher", c5: "Completionist", l10: "Avid reader", l100: "Volume devourer", pile0: "Zen mind", d1: "Twin",
+        d10: "King of doubles", w10: "Big dreamer", intl: "Globetrotter", g5: "Eclectic" },
       etatFini: "Edition complete", etatCours: "Edition ongoing", etatPause: "On hiatus in Japan", etatStop: "Discontinued",
       plusEds: n => `+ ${n} other edition${n > 1 ? "s" : ""}`, plusSpe: n => `${n} special edition${n > 1 ? "s" : ""}`,
       plusCoffrets: n => `${n} box${n > 1 ? "es" : ""}`, nTomesSur: (a, b) => `${a} / ${b} volume${b > 1 ? "s" : ""}`,
@@ -2146,7 +2173,7 @@
     return `<h3 class="section-title" style="margin-top:28px">🏆 ${t("rankT")}</h3>
       ${data?.length ? `<table class="rank"><tr><th>${c[0]}</th><th>${c[1]}</th><th class="n">${c[2]}</th><th class="n">${c[3]}</th><th class="n">${c[4]}</th></tr>
         ${data.map((r, i) => `<tr class="${r.pseudo === moi ? "me" : ""}"><td>${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</td>
-          <td><button class="link" data-pseudo="${esc(r.pseudo)}">${esc(r.pseudo)}</button></td>
+          <td><button class="link" data-pseudo="${esc(r.pseudo)}">${esc(r.pseudo)}</button>${titreHtml(r.titre)}</td>
           <td class="n">${r.tomes}</td><td class="n">${r.series}</td><td class="n">${r.lus}</td></tr>`).join("")}</table>` : `<p class="empty">${t("rankEmpty")}</p>`}`;
   }
   const bindPseudos = () => app.querySelectorAll("[data-pseudo]").forEach(b => b.onclick = () => ouvrirProfil(b.dataset.pseudo));
@@ -2166,11 +2193,36 @@
     });
     return l.length ? `<div class="socials">${l.join("")}</div>` : "";
   }
+
+  // Petite mise en forme sûre pour la présentation : le texte est d'abord échappé, puis seules quelques balises sont recréées
+  const COULEURS = { rouge: "#e0283c", red: "#e0283c", rose: "#ff9abe", pink: "#ff9abe", or: "#d4af37", gold: "#d4af37",
+    bleu: "#5aa9ff", blue: "#5aa9ff", vert: "#4fd18b", green: "#4fd18b", violet: "#b07cff", purple: "#b07cff",
+    orange: "#ff9f43", gris: "#9a8f94", grey: "#9a8f94", gray: "#9a8f94", blanc: "#ffffff", white: "#ffffff" };
+  function miniMarkdown(texte) {
+    let h = esc(String(texte ?? "").slice(0, 500));
+    const codes = [];
+    h = h.replace(/`([^`\n]{1,200})`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+    h = h.replace(/\{(#[0-9a-fA-F]{3,6}|[a-zA-Z]{2,7})\}([\s\S]*?)\{\/\}/g, (m, c, x) => {
+      const coul = c.startsWith("#") ? c : COULEURS[c.toLowerCase()];
+      return coul ? `<span style="color:${coul}">${x}</span>` : m;
+    });
+    h = h.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<u>$1</u>")
+      .replace(/~~([^~\n]+)~~/g, "<s>$1</s>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>")
+      .replace(/\[([^\]\n]{1,80})\]\((https?:\/\/[^\s)"<>]{1,300})\)/g, '<a href="$2" target="_blank" rel="noopener nofollow ugc">$1</a>');
+    return h.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+  }
+  function compteur(champ, max) {
+    const c = document.createElement("div"); c.className = "compteur";
+    const maj = () => { c.textContent = `${champ.value.length} / ${max}`; c.classList.toggle("plein", champ.value.length >= max); };
+    champ.after(c); champ.addEventListener("input", maj); maj();
+  }
+  const titreHtml = (cle, debloques) => cle && t("titres")[cle] && (!debloques || debloques.has(cle)) ? `<span class="titre-prof">✦ ${esc(t("titres")[cle])}</span>` : "";
+
   function teteProfil(p, sousTitre) {
     return `<div class="prof-banner" ${p.banniere_url ? `style="background-image:url('${esc(p.banniere_url)}')"` : ""}></div>
       <div class="prof-head with-banner"><div class="prof-ava">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : esc((p.pseudo ?? "?")[0].toUpperCase())}</div>
-        <div><h2 style="margin:0">${esc(p.pseudo ?? "")}</h2>${sousTitre}</div></div>
-      ${p.bio ? `<p style="margin:12px 0 0">${esc(p.bio)}</p>` : ""}${reseauxHtml(p.reseaux)}`;
+        <div><h2 style="margin:0">${esc(p.pseudo ?? "")}</h2>${titreHtml(p.titre, p._debloques)}${sousTitre}</div></div>
+      ${p.bio ? `<p class="bio">${miniMarkdown(p.bio)}</p>` : ""}${reseauxHtml(p.reseaux)}`;
   }
 
   // ---------- Recadrage d'une image (photo ronde 1:1, bannière 4:1) ----------
@@ -2229,8 +2281,8 @@
 
   async function renderProfil() {
     if (!state.user) { app.innerHTML = `<p class="empty">${t("loginProfil")}</p>` + await classementHtml(null); bindPseudos(); setNav(); return; }
-    if (!isOffline() && !state.profile?.hasOwnProperty("reseaux")) {
-      const { data } = await avecDelai(db.from("profiles").select("pseudo, public, bio, avatar_url, banniere_url, reseaux").eq("id", state.user.id).maybeSingle());
+    if (!isOffline() && !state.profile?.hasOwnProperty("titre")) {
+      const { data } = await avecDelai(db.from("profiles").select("pseudo, public, bio, avatar_url, banniere_url, reseaux, titre").eq("id", state.user.id).maybeSingle());
       if (data) { state.profile = data; local.set(`profile:${state.user.id}`, data); }
     }
     if (state.view !== "profil") return;
@@ -2252,7 +2304,12 @@
           <button class="btn ghost" type="button" id="lienCopie" style="padding:6px 12px">${t("copier")}</button></div></div>
         <label class="switch"><input type="checkbox" id="pPublic" ${p.public ? "checked" : ""}> ${t("profPublic")}</label>
         <label class="switch"><input type="checkbox" id="pAdulte" ${state.adulte ? "checked" : ""}> ${t("adulteL")}</label>
-        <label>${t("profBio")}<br><textarea id="pBio" maxlength="280" style="width:100%">${esc(p.bio ?? "")}</textarea></label>
+        <label>${t("profBio")}<br><textarea id="pBio" maxlength="500" style="width:100%">${esc(p.bio ?? "")}</textarea></label>
+        <p class="md-aide">${t("mdAide")}</p>
+        <div><b>${t("titreL")}</b><div class="titres-choix" style="margin-top:6px">
+          <label><input type="radio" name="pTitre" value="" ${!p.titre ? "checked" : ""}><span>${t("sansTitre")}</span></label>
+          ${BADGES.map(([k, ico, ok]) => ok(b) ? `<label><input type="radio" name="pTitre" value="${k}" ${p.titre === k ? "checked" : ""}><span>${ico} ${esc(t("titres")[k])}</span></label>`
+            : `<span class="verrou" title="${esc(t("bd")[k])}">🔒 ${esc(t("titres")[k])}</span>`).join("")}</div></div>
         <div><b>${t("reseauxT")}</b><p class="meta" style="margin:2px 0 8px;font-size:13px">${t("reseauxHint")}</p>
           <div class="reseaux-form">${RESEAUX.map(([k, nom]) => `<label>${nom}<input type="text" data-res="${k}" maxlength="80" value="${esc(p.reseaux?.[k] ?? "")}" autocomplete="off"></label>`).join("")}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">${t("profSave")}</button>
@@ -2263,7 +2320,8 @@
       e.preventDefault();
       const reseaux = {};
       app.querySelectorAll("[data-res]").forEach(i => { const v = i.dataset.res === "discord" ? i.value.trim().slice(0, 60) : pseudoReseau(i.value); if (v) reseaux[i.dataset.res] = v; });
-      const maj = { public: $("pPublic").checked, bio: $("pBio").value.trim() || null, reseaux };
+      const titre = app.querySelector('input[name="pTitre"]:checked')?.value || null;
+      const maj = { public: $("pPublic").checked, bio: $("pBio").value.trim().slice(0, 500) || null, reseaux, titre: titre && BADGES.some(([k, , ok]) => k === titre && ok(b)) ? titre : null };
       const pseudo = $("pPseudo").value.trim();
       if (pseudo !== p.pseudo) {
         if (!/^[A-Za-z0-9_.-]{3,24}$/.test(pseudo)) return say(t("pseudoBad"));
@@ -2275,6 +2333,8 @@
       state.profile = { ...p, ...maj }; local.set(`profile:${state.user.id}`, state.profile); say(t("profSaved")); renderAccount(); renderProfil();
     };
     $("impOpen").onclick = ouvrirImport;
+    compteur($("pBio"), 500); compteur($("pPseudo"), 24);
+    app.querySelectorAll("[data-res]").forEach(i => compteur(i, 80));
     $("lienCopie").onclick = async () => { try { await navigator.clipboard.writeText($("lienTxt").textContent); say(t("profCopied")); } catch { /* refusé */ } };
     $("avaIn").onchange = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { const b = await recadrer(f, 1, 512); if (b) envoyerImageProfil(b, "avatar_url"); } };
     $("banIn").onchange = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { const b = await recadrer(f, 4, 1600); if (b) envoyerImageProfil(b, "banniere_url"); } };
@@ -2290,9 +2350,9 @@
   async function renderPublic(pseudo) {
     chargement();
     const back = `<button class="back">${t("back")}</button>`;
-    let { data: p } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux").eq("pseudo", pseudo).maybeSingle());
+    let { data: p } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux, titre").eq("pseudo", pseudo).maybeSingle());
     if (!p) { // lien avec un ancien pseudo : on retrouve le membre
-      const { data: anc } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux").contains("anciens_pseudos", [pseudo]).limit(1));
+      const { data: anc } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux, titre").contains("anciens_pseudos", [pseudo]).limit(1));
       p = anc?.[0] ?? null;
     }
     if (state.view !== "u") return;
@@ -2306,6 +2366,7 @@
     rs.filter(r => r.quantite > 0).forEach(r => parSerie[r.serie_id] = (parSerie[r.serie_id] || 0) + 1);
     const ses = Object.entries(parSerie).map(([id, n]) => ({ se: state.series.find(x => x.id === +id), n })).filter(x => x.se)
       .sort((a, c) => a.se.titre.localeCompare(c.se.titre, lang));
+    p._debloques = new Set(BADGES.filter(([, , ok]) => ok(b)).map(([k]) => k));
     fin(teteProfil(p, `<div class="meta">${t("lvl")} ${1 + Math.floor(b.tomes / 10)}</div>`) + `
       <div style="margin-top:16px">${statsHtml(b)}</div>
       <h3 class="section-title" style="margin-top:24px">✦ ${t("badgesT")}</h3>${badgesHtml(b)}

@@ -190,3 +190,6 @@ alter table public.profiles add column if not exists anciens_pseudos text[] not 
 alter table public.series add column if not exists statut_vo text;
 alter table public.series add column if not exists tomes_vo int;
 alter table public.series add column if not exists vo_maj timestamptz;
+
+-- ===== Titres et présentation (migration « titres_profil_bio_500 ») =====
+-- profiles.bio : 500 caractères max ; profiles.titre : titre choisi parmi les succès ; classement() renvoie aussi titre et avatar
