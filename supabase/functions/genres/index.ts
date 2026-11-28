@@ -23,7 +23,7 @@ const THEMES = new Set(["School", "Isekai", "Historical", "Martial Arts", "Survi
 const PUBLICS: Record<string, string> = { Shounen: "shonen", Seinen: "seinen", Shoujo: "shojo", Josei: "josei", Kids: "kodomo" };
 
 const QUERY = `query ($s: String) { Page(perPage: 6) { media(search: $s, type: MANGA) {
-  title { romaji english native } synonyms genres tags { name rank isMediaSpoiler } } } }`;
+  title { romaji english native } synonyms genres isAdult tags { name rank isMediaSpoiler } } } }`;
 
 async function anilist(s: string): Promise<any[]> {
   try {
@@ -109,6 +109,7 @@ Deno.serve(async (req) => {
   // le bon résultat : un titre (romaji, anglais, synonyme) identique à la ponctuation près, sinon le premier
   const m = medias.find((x: any) => titresDe(x).some((t) => normT(t) === normT(titre))) ?? medias[0];
   let genres: string[] = [], pub: string | null = null;
+  const adulte = !!m && (m.isAdult || (m.genres ?? []).includes("Hentai")); // contenu +18 : masqué par défaut sur le site
   const titres = m ? titresDe(m) : [];
   if (m) {
     genres = (m.genres ?? []).filter((g: string) => GENRES.has(g));
@@ -147,9 +148,9 @@ Deno.serve(async (req) => {
   for (const e of eds) {
     await db.from("series").update({
       ...(e.genres_maj ? {} : { genres, genres_maj: maj }), titres_alt: titres, titres_maj: maj,
-      ...(pub && !e.public ? { public: pub } : {}),
+      ...(pub && !e.public ? { public: pub } : {}), ...(adulte ? { nsfw: true } : {}),
     }).eq("id", e.id);
   }
   return json({ genres: eds.find((e: any) => e.genres_maj)?.genres ?? genres, public: eds.find((e: any) => e.public)?.public ?? pub,
-    titres, fusion, source: "anilist" });
+    titres, fusion, nsfw: adulte, source: "anilist" });
 });

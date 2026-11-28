@@ -62,6 +62,10 @@ BUNDLE = re.compile(r"bundle|pack\b|lot de", re.I)
 COFFRET = re.compile(r"coffret|bo[iî]te|[ée]tui", re.I)
 
 
+# Contenu adulte (+18) : masqué par défaut sur le site
+ADULTE = re.compile(r"hentai|[ée]rotique|pornograph|pour adultes|\badultes?\b.*\b18\b|interdit aux moins de 18|ecchi\s*hard", re.I)
+
+
 def public_de(txt: str):
     t = txt.lower()
     for mot, val in ((r"sh[oōô]u?jo", "shojo"), (r"josei", "josei"), (r"seinen", "seinen"), (r"kodomo", "kodomo"), (r"sh[oōô]u?nen", "shonen")):
@@ -197,7 +201,8 @@ def analyse(rec):
     return {"isbn13": isbn, "numero": n, "serie": propre(serie), "titre_tome": propre(nom_tome) or None,
             "variante": variante, "variante_nom": propre(sous or premier(f["205"], "a") or titre)[:120] if variante else None, "contenu": contenu,
             "public": public_de(f"{titre} " + " ".join(v for tag in ("225", "410", "461", "606", "608") for x in f[tag] for vals in x.values() for v in vals)),
-            "langue": langue, "taille": taille, "prix": prix, "annee": annee, "genre": genre, "auteur": auteur or None}
+            "langue": langue, "taille": taille, "prix": prix, "annee": annee, "genre": genre, "auteur": auteur or None,
+            "nsfw": bool(ADULTE.search(f"{titre} {genre}"))}
 
 
 def bnf(editeur_bnf: str, annee: int, index: str = "publisher"):
@@ -258,13 +263,13 @@ class Base:
                 start += 1000
         print(f"   base actuelle : {len(self.series)} séries, {len(self.isbns)} ISBN")
 
-    def serie(self, titre, editeur, edition, auteur, public=None):
+    def serie(self, titre, editeur, edition, auteur, public=None, nsfw=False):
         k = (cle(titre), norm(editeur), norm(edition or ""))
         if k in self.series:
             return self.series[k]
         r = requests.post(f"{self.u}/series", headers={**self.h, "Prefer": "return=representation"}, timeout=60,
                           json={"titre": titre, "edition": edition, "editeur": editeur, "auteur": auteur, "langue": "fr", "source": "bnf",
-                                "public": public})
+                                "public": public, "nsfw": nsfw})
         if r.status_code >= 300:
             print(f"      ❌ série {titre} : {r.text[:200]}")
             return None
@@ -368,7 +373,7 @@ def main():
                           + (f" [{std[0]}…{std[-1]}]" if std else "") + (f" + {len(spe)} spéciale(s) : {', '.join(spe[:4])}" if spe else ""))
                     continue
                 sid = base.serie(titre, nom, edition, next((x["auteur"] for x in liste if x["auteur"]), None),
-                                 next((x["public"] for x in liste if x["public"]), None))
+                                 next((x["public"] for x in liste if x["public"]), None), any(x.get("nsfw") for x in liste))
                 if not sid:
                     continue
                 pris = base.numeros_pris(sid)

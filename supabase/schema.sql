@@ -177,3 +177,8 @@ alter table public.series add column if not exists couv_maj timestamptz;
 alter table public.series add column if not exists trous_maj timestamptz;
 -- + fonction public.series_a_trous(limite) réservée à la clé serveur (voir la migration dans Supabase)
 -- (migration « series_a_illustrer_nouveaux_tomes ») : une série revient dans la file des couvertures si elle reçoit de nouveaux tomes sans image
+
+-- ===== Contenu adulte et changement de pseudo (migration « nsfw_et_changement_pseudo ») =====
+alter table public.series add column if not exists nsfw boolean not null default false;
+alter table public.profiles add column if not exists anciens_pseudos text[] not null default '{}';
+-- + fonction public.signaler_nsfw(serie) pour les membres connectés, déclencheur profils_garder_ancien_pseudo
