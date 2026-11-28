@@ -202,3 +202,4 @@ alter table public.series add column if not exists vo_maj timestamptz;
 alter table public.volumes add column if not exists isbn_alt text[] not null default '{}';
 -- volumes.isbn_alt : autres ISBN du même tome (faux « autres tirages » regroupés) ; un tel ISBN n'est jamais recréé (déclencheur volumes_isbn_rattache)
 -- public.rattacher_tirage(tirage, vers) : clé serveur ; public.ajouter_photo_tome(volume, url) : membres, pour un tome sans photo
+-- (migration « ajouter_isbn_alt_lot ») public.ajouter_isbn_alt(lignes jsonb) : clé serveur, rattache d'un coup d'autres ISBN à des tomes (import BnF complet)

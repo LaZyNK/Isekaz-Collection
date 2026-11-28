@@ -1,0 +1,41 @@
+name: Catalogue complet (fichiers BnF)
+
+# Télécharge les fichiers complets de la Bibliographie nationale française (livres depuis 1970, ~4 Go, Licence Ouverte)
+# et ajoute tous les mangas publiés en France, avec les autres ISBN de chaque tome (anciens tirages).
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test à blanc (n'écrit rien dans la base)"
+        type: boolean
+        default: true
+  # Le 8 de chaque mois à 3 h 23 : les fichiers mensuels de la BnF sortent au plus tard le 5
+  schedule:
+    - cron: "23 2 8 * *"
+
+concurrency:
+  group: prefill-bnf
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          pip install requests pymarc==5.2.0 playwright==1.47.0
+          python -m playwright install --with-deps chromium
+      - name: Import
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--telecharger "$RUNNER_TEMP/bnf")
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          python -u scripts/bnf_complet.py "${args[@]}"
