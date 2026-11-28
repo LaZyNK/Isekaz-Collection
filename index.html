@@ -317,7 +317,8 @@
   .rank td, .rank th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
   .rank th { color: var(--muted); font-weight: 500; font-size: 12px; }
   .rank tr.me td { color: var(--white); background: rgba(224,40,60,.1); }
-  .rank td.n { text-align: right; }
+  .rank th.n, .rank td.n { text-align: right; font-variant-numeric: tabular-nums; width: 18%; }
+  .rank th:first-child, .rank td:first-child { width: 48px; text-align: center; }
   .form-prof { display: grid; gap: 10px; max-width: 520px; }
   .form-prof textarea { min-height: 70px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; }
   .switch { display: flex; gap: 8px; align-items: center; }
