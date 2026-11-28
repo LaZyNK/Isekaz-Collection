@@ -560,7 +560,9 @@
       titres: { t1: "Apprenti collectionneur", t10: "Lecteur curieux", t50: "Collectionneur", t100: "Bibliothécaire", t250: "Gardien des étagères",
         t500: "Maître du manga", t1000: "Empereur des mangas", s5: "Explorateur", s20: "Aventurier des séries", s50: "Seigneur des séries",
         c1: "Finisseur", c5: "Complétiste", l10: "Lecteur assidu", l100: "Dévoreur de tomes", pile0: "Esprit zen", d1: "Jumeau",
-        d10: "Roi des doubles", w10: "Grand rêveur", intl: "Globe-trotteur", g5: "Éclectique" },
+        d10: "Roi des doubles", w10: "Grand rêveur", intl: "Globe-trotteur", g5: "Éclectique",
+        t1500: "Gardien du sanctuaire", t2000: "Légende vivante", prof: "Visage connu", v10: "Populaire", v100: "Célébrité" },
+      vuesL: n => `👁 ${n} vue${n > 1 ? "s" : ""}`, gifTrop: "GIF trop lourd : 8 Mo maximum.", gifHint: "GIF animé : choisis la zone affichée, l'animation est gardée.",
       etatFini: "Édition terminée", etatCours: "Édition en cours", etatPause: "En pause au Japon", etatStop: "Arrêtée",
       plusEds: n => `+ ${n} autre${n > 1 ? "s" : ""} édition${n > 1 ? "s" : ""}`, plusSpe: n => `${n} édition${n > 1 ? "s" : ""} spéciale${n > 1 ? "s" : ""}`,
       plusCoffrets: n => `${n} coffret${n > 1 ? "s" : ""}`, nTomesSur: (a, b) => `${a} / ${b} tome${b > 1 ? "s" : ""}`,
@@ -618,7 +620,8 @@
       bd: { t1: "Premier tome", t10: "10 tomes", t50: "50 tomes", t100: "100 tomes", t250: "250 tomes", t500: "500 tomes", t1000: "1000 tomes",
         s5: "5 séries", s20: "20 séries", s50: "50 séries", c1: "Série complète", c5: "5 séries complètes", l10: "Lecteur (10 lus)",
         l100: "Dévoreur (100 lus)", pile0: "Pile à zéro", d1: "Premier double", d10: "Roi des doubles", w10: "Grand rêveur (10 souhaits)",
-        intl: "International", g5: "Éclectique (5 genres)" },
+        intl: "International", g5: "Éclectique (5 genres)", t1500: "1500 tomes", t2000: "2000 tomes",
+        prof: "Profil complet", v10: "Populaire (10 vues)", v100: "Célébrité (100 vues)" },
       filterPh: "Filtrer mes séries…", sortL: "Trier", sortProg: "Progression", sortNb: "Nombre de tomes",
       expandAll: "Tout déplier", collapseAll: "Tout replier",
       author: "Auteur", authors: "Auteurs", editions: "Éditions", boxes: "Coffrets & packs", simple: "Édition simple",
@@ -697,7 +700,9 @@
       titres: { t1: "Apprentice collector", t10: "Curious reader", t50: "Collector", t100: "Librarian", t250: "Keeper of shelves",
         t500: "Manga master", t1000: "Manga emperor", s5: "Explorer", s20: "Series adventurer", s50: "Lord of series",
         c1: "Finisher", c5: "Completionist", l10: "Avid reader", l100: "Volume devourer", pile0: "Zen mind", d1: "Twin",
-        d10: "King of doubles", w10: "Big dreamer", intl: "Globetrotter", g5: "Eclectic" },
+        d10: "King of doubles", w10: "Big dreamer", intl: "Globetrotter", g5: "Eclectic",
+        t1500: "Keeper of the sanctuary", t2000: "Living legend", prof: "Familiar face", v10: "Popular", v100: "Celebrity" },
+      vuesL: n => `👁 ${n} view${n > 1 ? "s" : ""}`, gifTrop: "GIF too large: 8 MB max.", gifHint: "Animated GIF: pick the visible area, the animation is kept.",
       etatFini: "Edition complete", etatCours: "Edition ongoing", etatPause: "On hiatus in Japan", etatStop: "Discontinued",
       plusEds: n => `+ ${n} other edition${n > 1 ? "s" : ""}`, plusSpe: n => `${n} special edition${n > 1 ? "s" : ""}`,
       plusCoffrets: n => `${n} box${n > 1 ? "es" : ""}`, nTomesSur: (a, b) => `${a} / ${b} volume${b > 1 ? "s" : ""}`,
@@ -755,7 +760,8 @@
       bd: { t1: "First volume", t10: "10 volumes", t50: "50 volumes", t100: "100 volumes", t250: "250 volumes", t500: "500 volumes", t1000: "1000 volumes",
         s5: "5 series", s20: "20 series", s50: "50 series", c1: "Complete series", c5: "5 complete series", l10: "Reader (10 read)",
         l100: "Bookworm (100 read)", pile0: "Empty pile", d1: "First double", d10: "King of doubles", w10: "Dreamer (10 wishes)",
-        intl: "International", g5: "Eclectic (5 genres)" },
+        intl: "International", g5: "Eclectic (5 genres)", t1500: "1500 volumes", t2000: "2000 volumes",
+        prof: "Complete profile", v10: "Popular (10 views)", v100: "Celebrity (100 views)" },
       pileHint: "Volumes you own but haven't read yet.", emptyPile: "Nothing to read: you're all caught up! 🎉",
       filterPh: "Filter my series…", sortL: "Sort", sortProg: "Progress", sortNb: "Number of volumes",
       expandAll: "Expand all", collapseAll: "Collapse all",
@@ -2143,12 +2149,16 @@
   const BADGES = [
     ["t1", "📕", x => x.tomes >= 1], ["t10", "📚", x => x.tomes >= 10], ["t50", "🗂️", x => x.tomes >= 50], ["t100", "🏯", x => x.tomes >= 100],
     ["t250", "⛩️", x => x.tomes >= 250], ["t500", "🐉", x => x.tomes >= 500], ["t1000", "👑", x => x.tomes >= 1000],
+    ["t1500", "🏰", x => x.tomes >= 1500], ["t2000", "🌌", x => x.tomes >= 2000],
     ["s5", "🌸", x => x.series >= 5], ["s20", "🎴", x => x.series >= 20], ["s50", "🗾", x => x.series >= 50],
     ["c1", "✅", x => x.completes >= 1], ["c5", "🏆", x => x.completes >= 5],
     ["l10", "📖", x => x.lus >= 10], ["l100", "🦉", x => x.lus >= 100], ["pile0", "🧘", x => x.tomes >= 10 && x.tomes === x.lusPossedes],
     ["d1", "♊", x => x.doubles >= 1], ["d10", "🃏", x => x.doubles >= 10], ["w10", "💭", x => x.souhaits >= 10],
     ["intl", "🌍", x => x.langues >= 2], ["g5", "🎭", x => x.genres >= 5],
+    ["prof", "🪪", x => !!x.profilComplet], ["v10", "👀", x => (x.vues ?? 0) >= 10], ["v100", "🌟", x => (x.vues ?? 0) >= 100],
   ];
+  // profil rempli : photo, bannière, présentation et au moins un réseau
+  const profilComplet = p => !!(p?.avatar_url && p?.banniere_url && p?.bio && Object.keys(p?.reseaux ?? {}).length);
   function bilan(rows) {
     const poss = rows.filter(r => r.quantite > 0);
     const parSerie = {};
@@ -2218,15 +2228,24 @@
   }
   const titreHtml = (cle, debloques) => cle && t("titres")[cle] && (!debloques || debloques.has(cle)) ? `<span class="titre-prof">✦ ${esc(t("titres")[cle])}</span>` : "";
 
+  function styleImage(url, zone) {
+    if (!url) return "";
+    let st = `background-image:url('${esc(url)}');`;
+    if (zone?.rw > 0 && zone?.rh > 0) {
+      const px = zone.rw < 1 ? zone.rx / (1 - zone.rw) * 100 : 0, py = zone.rh < 1 ? zone.ry / (1 - zone.rh) * 100 : 0;
+      st += `background-size:${(100 / zone.rw).toFixed(2)}% auto;background-position:${px.toFixed(2)}% ${py.toFixed(2)}%;`;
+    } else st += "background-size:cover;background-position:center;";
+    return st;
+  }
   function teteProfil(p, sousTitre) {
-    return `<div class="prof-banner" ${p.banniere_url ? `style="background-image:url('${esc(p.banniere_url)}')"` : ""}></div>
-      <div class="prof-head with-banner"><div class="prof-ava">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : esc((p.pseudo ?? "?")[0].toUpperCase())}</div>
+    return `<div class="prof-banner" style="${styleImage(p.banniere_url, p.cadrage?.banniere_url)}"></div>
+      <div class="prof-head with-banner"><div class="prof-ava" style="${styleImage(p.avatar_url, p.cadrage?.avatar_url)}">${p.avatar_url ? "" : esc((p.pseudo ?? "?")[0].toUpperCase())}</div>
         <div><h2 style="margin:0">${esc(p.pseudo ?? "")}</h2>${titreHtml(p.titre, p._debloques)}${sousTitre}</div></div>
       ${p.bio ? `<p class="bio">${miniMarkdown(p.bio)}</p>` : ""}${reseauxHtml(p.reseaux)}`;
   }
 
   // ---------- Recadrage d'une image (photo ronde 1:1, bannière 4:1) ----------
-  function recadrer(fichier, ratio, largeurSortie) {
+  function recadrer(fichier, ratio, largeurSortie, zoneSeule = false) {
     return new Promise(resolve => {
       const zone = $("cropZone"), img = $("cropImg"), zoom = $("cropZoom"), dlg = $("recadrage");
       zone.classList.toggle("rond", ratio === 1);
@@ -2258,6 +2277,10 @@
         const s = base * z, c = document.createElement("canvas");
         c.width = largeurSortie; c.height = Math.round(largeurSortie / ratio);
         c.getContext("2d").drawImage(img, -x / s, -y / s, W / s, H / s, 0, 0, c.width, c.height);
+        if (zoneSeule) { // GIF : on garde le fichier animé et la zone choisie, en proportions de l'image
+          const nw = img.naturalWidth, nh = img.naturalHeight, r = v => Math.round(v * 10000) / 10000;
+          return finir({ rx: r((-x / s) / nw), ry: r((-y / s) / nh), rw: r((W / s) / nw), rh: r((H / s) / nh) });
+        }
         c.toBlob(b => finir(b), "image/jpeg", 0.88);
       };
       $("cropClose").onclick = () => finir(null);
@@ -2265,29 +2288,39 @@
     });
   }
 
-  async function envoyerImageProfil(fichier, champ) {
+  async function choisirImage(f, champ, ratio, largeur) {
+    if (f.type === "image/gif") {
+      if (f.size > 8 * 1024 * 1024) return say(t("gifTrop"));
+      say(t("gifHint"));
+      const zone = await recadrer(f, ratio, largeur, true);
+      if (zone) envoyerImageProfil(f, champ, zone);
+    } else { const b = await recadrer(f, ratio, largeur); if (b) envoyerImageProfil(b, champ, null); }
+  }
+  async function envoyerImageProfil(fichier, champ, zone) {
     try {
-      const blob = fichier;
-      const chemin = `${state.user.id}/profil/${champ}-${Date.now()}.jpg`;
-      const { error } = await db.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" });
+      const gif = fichier.type === "image/gif";
+      const chemin = `${state.user.id}/profil/${champ}-${Date.now()}.${gif ? "gif" : "jpg"}`;
+      const { error } = await db.storage.from("photos").upload(chemin, fichier, { contentType: gif ? "image/gif" : "image/jpeg" });
       if (error) throw error;
       const url = db.storage.from("photos").getPublicUrl(chemin).data.publicUrl;
-      const { error: e2 } = await db.from("profiles").update({ [champ]: url }).eq("id", state.user.id);
+      const cadrage = { ...(state.profile?.cadrage ?? {}) };
+      if (zone) cadrage[champ] = zone; else delete cadrage[champ];
+      const { error: e2 } = await db.from("profiles").update({ [champ]: url, cadrage }).eq("id", state.user.id);
       if (e2) throw e2;
-      state.profile = { ...state.profile, [champ]: url }; local.set(`profile:${state.user.id}`, state.profile);
+      state.profile = { ...state.profile, [champ]: url, cadrage }; local.set(`profile:${state.user.id}`, state.profile);
       say(t("photoDone")); renderProfil();
     } catch (e) { say(t("photoErr") + (e.message ?? e)); }
   }
 
   async function renderProfil() {
     if (!state.user) { app.innerHTML = `<p class="empty">${t("loginProfil")}</p>` + await classementHtml(null); bindPseudos(); setNav(); return; }
-    if (!isOffline() && !state.profile?.hasOwnProperty("titre")) {
-      const { data } = await avecDelai(db.from("profiles").select("pseudo, public, bio, avatar_url, banniere_url, reseaux, titre").eq("id", state.user.id).maybeSingle());
+    if (!isOffline() && !state.profile?.hasOwnProperty("cadrage")) {
+      const { data } = await avecDelai(db.from("profiles").select("pseudo, public, bio, avatar_url, banniere_url, reseaux, titre, cadrage, vues").eq("id", state.user.id).maybeSingle());
       if (data) { state.profile = data; local.set(`profile:${state.user.id}`, data); }
     }
     if (state.view !== "profil") return;
-    const p = state.profile ?? {}, st = stats(), b = bilan([...state.coll.values()]);
-    app.innerHTML = teteProfil(p, `<div class="meta">${t("profLevel", st.niveau, st.prochain)}</div>
+    const p = state.profile ?? {}, st = stats(), b = { ...bilan([...state.coll.values()]), profilComplet: profilComplet(state.profile), vues: state.profile?.vues ?? 0 };
+    app.innerHTML = teteProfil(p, `<div class="meta">${t("profLevel", st.niveau, st.prochain)} · ${t("vuesL", p.vues ?? 0)}</div>
           <div class="lvlbar"><i style="width:${(10 - st.prochain) * 10}%"></i></div>`) + `
       <div class="photo-btns" style="margin-top:12px">
         <label class="btn ghost">${t("photoAva")}<input type="file" accept="image/*" id="avaIn" hidden></label>
@@ -2336,8 +2369,8 @@
     compteur($("pBio"), 500); compteur($("pPseudo"), 24);
     app.querySelectorAll("[data-res]").forEach(i => compteur(i, 80));
     $("lienCopie").onclick = async () => { try { await navigator.clipboard.writeText($("lienTxt").textContent); say(t("profCopied")); } catch { /* refusé */ } };
-    $("avaIn").onchange = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { const b = await recadrer(f, 1, 512); if (b) envoyerImageProfil(b, "avatar_url"); } };
-    $("banIn").onchange = async e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { const b = await recadrer(f, 4, 1600); if (b) envoyerImageProfil(b, "banniere_url"); } };
+    $("avaIn").onchange = e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choisirImage(f, "avatar_url", 1, 512); };
+    $("banIn").onchange = e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choisirImage(f, "banniere_url", 4, 1600); };
     const sh = $("shareBtn");
     if (sh) sh.onclick = async () => {
       const url = `${location.origin}${location.pathname}#u=${encodeURIComponent(p.pseudo)}`;
@@ -2350,9 +2383,9 @@
   async function renderPublic(pseudo) {
     chargement();
     const back = `<button class="back">${t("back")}</button>`;
-    let { data: p } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux, titre").eq("pseudo", pseudo).maybeSingle());
+    let { data: p } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux, titre, cadrage, vues").eq("pseudo", pseudo).maybeSingle());
     if (!p) { // lien avec un ancien pseudo : on retrouve le membre
-      const { data: anc } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux, titre").contains("anciens_pseudos", [pseudo]).limit(1));
+      const { data: anc } = await avecDelai(db.from("profiles").select("id, pseudo, public, bio, avatar_url, banniere_url, reseaux, titre, cadrage, vues").contains("anciens_pseudos", [pseudo]).limit(1));
       p = anc?.[0] ?? null;
     }
     if (state.view !== "u") return;
@@ -2361,13 +2394,17 @@
     if (!p.public && p.id !== state.user?.id) return fin(`<p class="empty">${t("pubPrivate")}</p>`);
     const { data: rows } = await avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, volumes(serie_id)").eq("user_id", p.id).order("volume_id")), 20000);
     const rs = (rows ?? []).map(r => ({ ...r, serie_id: r.volumes?.serie_id }));
-    const b = bilan(rs);
+    // une vue (par visiteur et par jour, le propriétaire ne compte pas)
+    let visiteur = store.get("isekaz.visiteur", null);
+    if (!visiteur) { visiteur = crypto.randomUUID?.() ?? String(Math.random()).slice(2) + Date.now(); store.set("isekaz.visiteur", visiteur); }
+    try { const { data: vues } = await db.rpc("voir_profil", { p_profil: p.id, p_visiteur: visiteur }); if (typeof vues === "number") p.vues = vues; } catch { /* pas grave */ }
+    const b = { ...bilan(rs), profilComplet: profilComplet(p), vues: p.vues ?? 0 };
     const parSerie = {};
     rs.filter(r => r.quantite > 0).forEach(r => parSerie[r.serie_id] = (parSerie[r.serie_id] || 0) + 1);
     const ses = Object.entries(parSerie).map(([id, n]) => ({ se: state.series.find(x => x.id === +id), n })).filter(x => x.se)
       .sort((a, c) => a.se.titre.localeCompare(c.se.titre, lang));
     p._debloques = new Set(BADGES.filter(([, , ok]) => ok(b)).map(([k]) => k));
-    fin(teteProfil(p, `<div class="meta">${t("lvl")} ${1 + Math.floor(b.tomes / 10)}</div>`) + `
+    fin(teteProfil(p, `<div class="meta">${t("lvl")} ${1 + Math.floor(b.tomes / 10)} · ${t("vuesL", p.vues ?? 0)}</div>`) + `
       <div style="margin-top:16px">${statsHtml(b)}</div>
       <h3 class="section-title" style="margin-top:24px">✦ ${t("badgesT")}</h3>${badgesHtml(b)}
       <h3 class="section-title" style="margin-top:24px">${TORII}${t("pubSeries")}</h3>

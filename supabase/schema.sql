@@ -193,3 +193,7 @@ alter table public.series add column if not exists vo_maj timestamptz;
 
 -- ===== Titres et présentation (migration « titres_profil_bio_500 ») =====
 -- profiles.bio : 500 caractères max ; profiles.titre : titre choisi parmi les succès ; classement() renvoie aussi titre et avatar
+
+-- ===== GIF, cadrage et vues de profil (migration « gifs_profil_vues ») =====
+-- stockage « photos » : jpeg/png/webp/gif, 8 Mo ; profiles.cadrage (zone affichée des images animées) ; profiles.vues
+-- table profil_vues (une vue par visiteur et par jour) + fonction public.voir_profil(profil, visiteur)
