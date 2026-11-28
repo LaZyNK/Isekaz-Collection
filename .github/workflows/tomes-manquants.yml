@@ -1,0 +1,27 @@
+name: Tomes manquants (BnF)
+
+on:
+  workflow_dispatch:
+    inputs:
+      series:
+        description: "Nombre maximum de séries à traiter"
+        required: true
+        default: "1000"
+  schedule:
+    - cron: "41 2 * * 3"   # chaque mercredi vers 3 h 40 (heure de Paris)
+
+jobs:
+  trous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Tomes manquants
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/couvertures.py --trous --series "${{ inputs.series || '1000' }}"

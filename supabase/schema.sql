@@ -172,3 +172,7 @@ alter table public.series add column if not exists couv_maj timestamptz;
 
 -- ===== Noms d'éditeurs unifiés (migration « editeurs_alias ») : « Comics USA » → Glénat, « Glénat Manga » → Glénat… =====
 -- fonction public.editeur_canonique(text) + déclencheur series_editeur_canonique (avant insertion / changement d'éditeur)
+
+-- ===== Tomes manquants (migration « series_a_trous ») : séries à numéros manquants, complétées chaque semaine par la BnF =====
+alter table public.series add column if not exists trous_maj timestamptz;
+-- + fonction public.series_a_trous(limite) réservée à la clé serveur (voir la migration dans Supabase)

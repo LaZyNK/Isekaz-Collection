@@ -349,6 +349,20 @@ Deno.serve(async (req) => {
     const { data: se } = await db.from("series").select("id, titre, edition, editeur, langue").eq("id", completer).maybeSingle();
     if (!se) return json({ error: "série inconnue" }, 404);
     const { count: total } = await db.from("volumes").select("id", { count: "exact", head: true }).eq("serie_id", se.id);
+    const memeEd = (t: Tome) => normT(t.edition ?? "") === normT(se.edition ?? "");
+    // 1. BnF (gratuit, sans quota) : les tomes manquants de cette série, s'ils sont au dépôt légal
+    let ajoutsBnf = 0;
+    if (body.sources !== "google" && se.langue === "fr") {
+      const procheEd = (a: string) => { const x = normT(a), y = normT(se.editeur ?? ""); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+      const bnfT = (await bnf(se.titre)).filter((t) => normT(t.titre) === normT(se.titre) && memeEd(t) && procheEd(t.editeur))
+        .map((t) => ({ ...t, editeur: se.editeur }));
+      const { data: avant } = await db.from("volumes").select("numero").eq("serie_id", se.id).is("variante", null);
+      const pris = new Set((avant ?? []).map((v: any) => v.numero));
+      const nouveaux = bnfT.filter((t) => !t.variante && !pris.has(t.numero));
+      if (nouveaux.length) { await enregistrer(nouveaux); ajoutsBnf = nouveaux.length; }
+      await db.from("series").update({ trous_maj: new Date().toISOString() }).eq("id", se.id);
+    }
+    if (body.sources === "bnf") return json({ serie: se.id, ajoutsBnf });
     const cible = `intitle:"${se.titre.replace(/"/g, "")}"${se.editeur && se.editeur !== INCONNU ? ` inpublisher:"${se.editeur.replace(/"/g, "")}"` : ""}`;
     const pages = [0, ...((total ?? 0) > 15 || se.edition ? [40] : []), ...((total ?? 0) > 60 ? [80] : [])];
     let tomes = (await Promise.all(pages.map((st) => google(cible, st)))).flat();
@@ -362,7 +376,6 @@ Deno.serve(async (req) => {
       const { data } = await db.rpc("completer_volumes", { lignes: infos.slice(i, i + 200) });
       completes += data ?? 0;
     }
-    const memeEd = (t: Tome) => normT(t.edition ?? "") === normT(se.edition ?? "");
     const memes = resoudreEditeurs(tomes).filter((t) => normT(t.titre) === normT(se.titre) && memeEd(t)
       && t.editeur.toLowerCase() === (se.editeur ?? "").toLowerCase() && t.langue === se.langue);
     if (memes.length) await enregistrer(memes);
@@ -385,7 +398,7 @@ Deno.serve(async (req) => {
     }
     if (quota) return json({ serie: se.id, quota: true }, 429); // on réessaiera demain, sans marquer la série comme faite
     await db.from("series").update({ couv_maj: new Date().toISOString() }).eq("id", se.id);
-    return json({ serie: se.id, trouves: tomes.length, completes, appels: pages.length });
+    return json({ serie: se.id, trouves: tomes.length, completes, ajoutsBnf, appels: pages.length });
   }
 
   const isbn = String(body.isbn ?? "").replace(/[^0-9Xx]/g, "");
