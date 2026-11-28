@@ -1146,6 +1146,16 @@
   }
 
   // ---------- Compte ----------
+  // Le serveur renvoie au plus 1000 lignes par demande : on lit par pages pour les grosses collections
+  async function toutesLesLignes(requete, taille = 1000) {
+    const out = [];
+    for (let de = 0; ; de += taille) {
+      const { data, error } = await requete().range(de, de + taille - 1);
+      if (error) return { data: null, error };
+      out.push(...(data ?? []));
+      if (!data || data.length < taille) return { data: out, error: null };
+    }
+  }
   async function loadUser() {
     const res = await avecDelai(db.auth.getSession(), 4000);
     const session = res?.data?.session;
@@ -1157,7 +1167,7 @@
       store.set("isekaz.lastUser", { id: state.user.id });
       const [{ data: p, error: e1 }, { data: c, error: e2 }] = await Promise.all([
         avecDelai(db.from("profiles").select("pseudo").eq("id", state.user.id).maybeSingle()),
-        avecDelai(db.from("collection").select("volume_id, quantite, souhait, lu, lu_le, volumes(serie_id)")),
+        avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, lu_le, volumes(serie_id)").eq("user_id", state.user.id).order("volume_id")), 20000),
       ]);
       state.profile = e1 ? await local.get(`profile:${state.user.id}`) : p;
       if (!e1 && p) await local.set(`profile:${state.user.id}`, p);
@@ -2213,7 +2223,7 @@
     const fin = html => { app.innerHTML = back + html; app.querySelector(".back").onclick = () => { if (state.depuisApp) history.back(); else { state.view = "profil"; render(); } }; setNav(); };
     if (!p) return fin(`<p class="empty">${t("pubNone")}</p>`);
     if (!p.public && p.id !== state.user?.id) return fin(`<p class="empty">${t("pubPrivate")}</p>`);
-    const { data: rows } = await avecDelai(db.from("collection").select("quantite, souhait, lu, volumes(serie_id)").eq("user_id", p.id).limit(10000));
+    const { data: rows } = await avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, volumes(serie_id)").eq("user_id", p.id).order("volume_id")), 20000);
     const rs = (rows ?? []).map(r => ({ ...r, serie_id: r.volumes?.serie_id }));
     const b = bilan(rs);
     const parSerie = {};
