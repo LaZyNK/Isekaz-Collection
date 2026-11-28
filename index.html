@@ -1411,7 +1411,9 @@
     const filtre = (state.filtreMine ?? "").toLowerCase();
     let groupes = [...parSerie.entries()].map(([sid, vs]) => {
       const se = state.series.find(x => x.id === sid) ?? vs[0].series ?? {};
-      const total = se.volumes?.[0]?.count ?? vs.length;
+      // total = dernier numéro paru (un tome encore absent du catalogue compte quand même), sinon nombre de tomes connus
+      const connus = mem.get(sid)?.vols?.filter(v => !v.variante) ?? [];
+      const total = Math.max(se.nb_tomes ?? 0, ...connus.map(v => v.numero), connus.length || (se.volumes?.[0]?.count ?? 0), vs.length);
       return { sid, se, vs: vs.sort((a, b) => a.numero - b.numero), total };
     }).filter(g => !filtre || `${g.se.titre} ${g.se.editeur ?? ""}`.toLowerCase().includes(filtre));
     const tri = state.triMine ?? "alpha";
