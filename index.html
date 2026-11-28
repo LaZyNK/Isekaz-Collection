@@ -367,6 +367,12 @@
   .pt-row button.anchor { outline: 2px solid var(--gold); outline-offset: 2px; }
   .pt-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 12px; }
   .pt-tools .on { border-color: var(--gold); color: var(--gold); }
+  #impBody textarea { width: 100%; min-height: 150px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 13px/1.4 ui-monospace, monospace; }
+  .imp-res { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
+  .imp-res b { color: var(--white); }
+  .imp-bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+  .imp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), var(--sakura)); transition: width .2s; }
+  .imp-list { max-height: 160px; overflow: auto; font-size: 12px; color: var(--muted); background: var(--panel); border-radius: 8px; padding: 8px; }
   .lens-res { display: grid; gap: 8px; margin-top: 10px; }
   .lens-res button { text-align: left; }
 </style>
@@ -426,6 +432,11 @@
 <dialog id="fiche" class="sheet">
   <div class="sheet-head"><h3 data-i18n="product"></h3><button class="x" id="ficheClose" aria-label="×">×</button></div>
   <div class="sheet-body" id="ficheBody"></div>
+</dialog>
+
+<dialog id="import" class="sheet">
+  <div class="sheet-head"><h3 data-i18n="impTitle"></h3><button class="x" id="impClose" aria-label="×">×</button></div>
+  <div class="sheet-body" id="impBody"></div>
 </dialog>
 
 <dialog id="pointer" class="sheet">
@@ -505,6 +516,16 @@
       readMark: "📖 Marquer comme lu", readDone: "📖 Lu ✓", readL: "lus", readOf: (a, b) => `lus ${a} / ${b}`,
       tab_collection: "Collection", tab_pile: "Pile à lire", tab_souhaits: "Souhaits",
       pileHint: "Les tomes que tu possèdes mais n'as pas encore lus.", emptyPile: "Rien à lire : tu es à jour ! 🎉",
+      impTitle: "Importer ma collection", impBtn: "📥 Importer ma collection",
+      impHint: "Colle ici ta liste, ou choisis un fichier (CSV, texte, JSON). Le site comprend : les ISBN (codes-barres des tomes), et les lignes « Titre 1-12 » ou « Titre tome 5 ».",
+      impEx: "Exemples :\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock tome 3, 4, 7",
+      impFile: "📄 Choisir un fichier", impRead: "Analyser", impWork: "Analyse…",
+      impFound: (n, t) => `<b>${n}</b> tome${n > 1 ? "s" : ""} reconnu${n > 1 ? "s" : ""} sur ${t} ligne${t > 1 ? "s" : ""} ou ISBN`,
+      impDeja: n => `${n} déjà dans ta collection`, impMiss: n => `<b>${n}</b> ISBN inconnus du catalogue`,
+      impUnk: n => `${n} ligne${n > 1 ? "s" : ""} non comprise${n > 1 ? "s" : ""}`,
+      impSearch: n => `🔎 Chercher les ${n} ISBN inconnus chez les éditeurs (lent)`, impSearching: (a, b) => `Recherche ${a} / ${b}…`,
+      impGo: n => `✓ Ajouter ${n} tome${n > 1 ? "s" : ""} à ma collection`, impDone: n => `${n} tomes ajoutés à ta collection ✓`,
+      impWish: "Les mettre dans ma liste de souhaits plutôt que dans ma collection",
       accueil: "Accueil", heroGo: "Explorer le catalogue", heroScan: "📷 Scanner un tome", heroJoin: "Créer mon compte", heroMine: "Ma collection",
       homeReleases: "Sorties à venir", homeSeeAll: "Tout voir ›", homeDiscover: "À découvrir", homeByPublic: "Par public", homeByGenre: "Par genre",
       homeFeats: "Ce que tu peux faire", homeResume: n => `📖 ${n} tome${n > 1 ? "s" : ""} dans ta pile à lire`,
@@ -616,6 +637,16 @@
         "Time Manipulation": "Time travel", "Super Power": "Superpowers", Idol: "Idols" },
       readMark: "📖 Mark as read", readDone: "📖 Read ✓", readL: "read", readOf: (a, b) => `read ${a} / ${b}`,
       tab_collection: "Collection", tab_pile: "To read", tab_souhaits: "Wishlist",
+      impTitle: "Import my collection", impBtn: "📥 Import my collection",
+      impHint: "Paste your list here or pick a file (CSV, text, JSON). The site understands ISBNs (volume barcodes) and lines like “Title 1-12” or “Title vol 5”.",
+      impEx: "Examples:\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock vol 3, 4, 7",
+      impFile: "📄 Pick a file", impRead: "Analyse", impWork: "Analysing…",
+      impFound: (n, t) => `<b>${n}</b> volume${n > 1 ? "s" : ""} recognised from ${t} line${t > 1 ? "s" : ""} or ISBNs`,
+      impDeja: n => `${n} already in your collection`, impMiss: n => `<b>${n}</b> ISBNs unknown to the catalogue`,
+      impUnk: n => `${n} line${n > 1 ? "s" : ""} not understood`,
+      impSearch: n => `🔎 Look up the ${n} unknown ISBNs at the publishers (slow)`, impSearching: (a, b) => `Looking up ${a} / ${b}…`,
+      impGo: n => `✓ Add ${n} volume${n > 1 ? "s" : ""} to my collection`, impDone: n => `${n} volumes added to your collection ✓`,
+      impWish: "Put them in my wishlist instead of my collection",
       accueil: "Home", heroGo: "Browse the catalogue", heroScan: "📷 Scan a volume", heroJoin: "Create my account", heroMine: "My collection",
       homeReleases: "Upcoming releases", homeSeeAll: "See all ›", homeDiscover: "Discover", homeByPublic: "By audience", homeByGenre: "By genre",
       homeFeats: "What you can do", homeResume: n => `📖 ${n} volume${n > 1 ? "s" : ""} in your reading pile`,
@@ -806,6 +837,127 @@
       const sid = +b.dataset.pointer, se = series.find(x => x.id === sid);
       ouvrirPointer(se, (vols ?? []).filter(v => v.serie_id === sid && !v.variante).sort((a, c) => a.numero - c.numero));
     });
+  }
+
+
+  // ---------- Import d'une collection (Mangacollec, tableur, liste…) ----------
+  // On comprend : des ISBN (n'importe où dans le texte, CSV ou JSON) et des lignes « Titre 1-12 » / « Titre tome 3, 5 ».
+  function isbnsDe(texte) {
+    const out = [];
+    for (const m of texte.matchAll(/(?<![0-9])(97[89][\s-]?(?:\d[\s-]?){9}\d|\d{9}[\dXx])(?![0-9])/g)) {
+      let d = m[1].replace(/[\s-]/g, "").toUpperCase();
+      if (d.length === 10) { const c = "978" + d.slice(0, 9); d = c + ((10 - [...c].reduce((a, x, i) => a + +x * (i % 2 ? 3 : 1), 0) % 10) % 10); }
+      if (eanValide(d) && estLivre(d)) out.push(d);
+    }
+    return out;
+  }
+  function lignesTitres(texte) {
+    const res = [], incomprises = [];
+    for (const brut of texte.split(/\r?\n/)) {
+      const l = brut.trim();
+      if (!l || isbnsDe(l).length || /^[\[{\]},"]/.test(l)) continue;
+      const m = l.match(/^(.+?)[\s,;:–-]+(?:t(?:ome)?s?\.?|vol(?:ume)?s?\.?|#)?\s*((?:\d{1,3}\s*(?:[-–à]\s*\d{1,3})?\s*[,;&+ ]*\s*)+)$/i);
+      if (!m) { incomprises.push(l); continue; }
+      const nums = new Set();
+      for (const p of m[2].split(/[,;&+ ]+/).filter(Boolean)) {
+        const r = p.match(/^(\d{1,3})\s*[-–à]\s*(\d{1,3})$/);
+        if (r) { for (let i = +r[1]; i <= Math.min(+r[2], +r[1] + 300); i++) nums.add(i); } else if (/^\d{1,3}$/.test(p)) nums.add(+p);
+      }
+      res.push({ titre: m[1].trim(), nums: [...nums], ligne: l });
+    }
+    return { res, incomprises };
+  }
+  async function analyserImport(texte) {
+    let isbns = isbnsDe(texte);
+    try { // JSON (export de site) : on prend toutes les valeurs qui ressemblent à des ISBN
+      const j = JSON.parse(texte); const vals = [];
+      (function parcours(x) { if (Array.isArray(x)) x.forEach(parcours); else if (x && typeof x === "object") Object.values(x).forEach(parcours); else if (x != null) vals.push(String(x)); })(j);
+      isbns = isbnsDe(vals.join("\n"));
+    } catch { /* pas du JSON */ }
+    const compte = new Map(); isbns.forEach(i => compte.set(i, (compte.get(i) ?? 0) + 1));
+    const trouves = new Map(); // volume_id -> { v, quantite }
+    const liste = [...compte.keys()];
+    for (let i = 0; i < liste.length; i += 150) {
+      const { data } = await db.from("volumes").select("id, serie_id, numero, isbn13, variante").in("isbn13", liste.slice(i, i + 150));
+      (data ?? []).forEach(v => trouves.set(v.id, { v, quantite: compte.get(v.isbn13) }));
+    }
+    const connus = new Set([...trouves.values()].map(x => x.v.isbn13));
+    const inconnus = liste.filter(i => !connus.has(i));
+    // lignes « Titre 1-12 » : l'œuvre au titre identique, édition française la plus fournie (ou celle nommée dans la ligne)
+    const { res, incomprises } = lignesTitres(texte);
+    const oeuvres = regrouper(state.series);
+    for (const r of res) {
+      const k = cleOeuvre({ titre: r.titre });
+      let o = oeuvres.find(x => cleOeuvre(x.eds[0]) === k)
+        ?? oeuvres.find(x => x.eds.some(e => (e.titres_alt ?? []).some(a => cleOeuvre({ titre: a }) === k)))
+        ?? oeuvres.find(x => k.startsWith(cleOeuvre(x.eds[0])) && cleOeuvre(x.eds[0]).length >= 4);
+      if (!o) { incomprises.push(r.ligne); continue; }
+      const reste = k.slice(cleOeuvre(o.eds[0]).length);
+      const eds = o.eds.filter(e => (e.langue || "fr") === (state.editionLangs.has(lang) ? lang : "fr"));
+      const ed = (reste ? eds.find(e => cleOeuvre({ titre: e.edition ?? "" }).includes(reste.trim())) : null)
+        ?? eds.filter(e => !e.edition).sort((a, b) => (b.volumes?.[0]?.count ?? 0) - (a.volumes?.[0]?.count ?? 0))[0]
+        ?? eds.sort((a, b) => (b.volumes?.[0]?.count ?? 0) - (a.volumes?.[0]?.count ?? 0))[0];
+      if (!ed) { incomprises.push(r.ligne); continue; }
+      const vols = await volsSerie(ed.id);
+      for (const n of r.nums) { const v = vols.find(x => x.numero === n && !x.variante); if (v && !trouves.has(v.id)) trouves.set(v.id, { v, quantite: 1 }); }
+    }
+    return { trouves, inconnus, incomprises, total: liste.length + res.length };
+  }
+  async function volsSerie(id) {
+    const c = (await volsDe([id])).vols;
+    if (c.length) return c;
+    const { data } = await db.from("volumes").select("*").eq("serie_id", id);
+    if (data) await rememberVols(id, data);
+    return data ?? [];
+  }
+  function ouvrirImport() {
+    if (!state.user) { openAuth("login"); return; }
+    const b = $("impBody");
+    b.innerHTML = `<p class="meta" style="margin:0 0 8px">${t("impHint")}</p>
+      <textarea id="impTxt" placeholder="${esc(t("impEx"))}"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <label class="btn ghost">${t("impFile")}<input type="file" id="impFichier" accept=".csv,.txt,.json,.tsv,text/*,application/json" hidden></label>
+        <button class="btn" id="impLire">${t("impRead")}</button></div>
+      <div id="impRes"></div>`;
+    $("impFichier").onchange = async e => { const f = e.target.files?.[0]; if (f) { $("impTxt").value = (await f.text()).slice(0, 3_000_000); $("impLire").click(); } };
+    $("impLire").onclick = async () => {
+      const txt = $("impTxt").value; if (!txt.trim()) return;
+      $("impRes").innerHTML = `<p class="meta">${t("impWork")}</p>`;
+      if (isOffline()) { $("impRes").innerHTML = `<p class="empty">${t("offline")}</p>`; return; }
+      dessinerResultat(await analyserImport(txt));
+    };
+    $("import").showModal();
+  }
+  function dessinerResultat(r) {
+    const nouveaux = [...r.trouves.values()].filter(x => !(state.coll.get(x.v.id)?.quantite > 0));
+    $("impRes").innerHTML = `<div class="imp-res">
+        <div>${t("impFound", r.trouves.size, r.total)}${r.trouves.size - nouveaux.length ? ` · ${t("impDeja", r.trouves.size - nouveaux.length)}` : ""}</div>
+        ${r.inconnus.length ? `<div>${t("impMiss", r.inconnus.length)}</div><button class="btn ghost" id="impChercher">${t("impSearch", r.inconnus.length)}</button>
+          <div class="imp-bar" hidden><i></i></div>` : ""}
+        ${r.incomprises.length ? `<details><summary class="meta">${t("impUnk", r.incomprises.length)}</summary><div class="imp-list">${r.incomprises.slice(0, 300).map(esc).join("<br>")}</div></details>` : ""}
+      </div>
+      <label class="switch" style="margin-bottom:10px"><input type="checkbox" id="impSouhait"> ${t("impWish")}</label>
+      <button class="btn" id="impGo" style="width:100%" ${nouveaux.length ? "" : "disabled"}>${t("impGo", nouveaux.length)}</button>`;
+    const ch = $("impChercher");
+    if (ch) ch.onclick = async () => {
+      ch.disabled = true; const bar = $("impRes").querySelector(".imp-bar"); bar.hidden = false;
+      const reste = [...r.inconnus];
+      for (let i = 0; i < reste.length; i++) {
+        ch.textContent = t("impSearching", i + 1, reste.length); bar.firstElementChild.style.width = `${((i + 1) / reste.length) * 100}%`;
+        try { await fetch(`${URL_SB}/functions/v1/recherche`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isbn: reste[i] }) }); } catch { /* suivant */ }
+      }
+      const { data } = await db.from("volumes").select("id, serie_id, numero, isbn13, variante").in("isbn13", reste.slice(0, 1000));
+      (data ?? []).forEach(v => r.trouves.set(v.id, { v, quantite: 1 }));
+      r.inconnus = reste.filter(i => !(data ?? []).some(v => v.isbn13 === i));
+      await loadSeries();
+      dessinerResultat(r);
+    };
+    $("impGo").onclick = async () => {
+      $("impGo").disabled = true;
+      const souhait = $("impSouhait").checked;
+      await setEntries(nouveaux.map(x => [x.v, souhait ? { souhait: true } : { quantite: Math.max(1, x.quantite) }]));
+      $("import").close(); say(t("impDone", nouveaux.length)); state.view = "collection"; render();
+    };
   }
 
   // ---------- Pointer plusieurs tomes d'un coup ----------
@@ -1924,6 +2076,7 @@
           <div class="reseaux-form">${RESEAUX.map(([k, nom]) => `<label>${nom}<input type="text" data-res="${k}" maxlength="80" value="${esc(p.reseaux?.[k] ?? "")}" autocomplete="off"></label>`).join("")}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">${t("profSave")}</button>
           ${p.public ? `<button class="btn ghost" type="button" id="shareBtn">${t("profShare")}</button>` : ""}</div></form>
+      <p style="margin-top:18px"><button class="btn ghost" id="impOpen">${t("impBtn")}</button></p>
       <div id="rankBox"></div>`;
     $("profForm").onsubmit = async e => {
       e.preventDefault();
@@ -1934,6 +2087,7 @@
       if (error) return say(t("error") + error.message);
       state.profile = { ...p, ...maj }; local.set(`profile:${state.user.id}`, state.profile); say(t("profSaved")); renderProfil();
     };
+    $("impOpen").onclick = ouvrirImport;
     $("avaIn").onchange = e => { const f = e.target.files?.[0]; if (f) envoyerImageProfil(f, "avatar_url"); };
     $("banIn").onchange = e => { const f = e.target.files?.[0]; if (f) envoyerImageProfil(f, "banniere_url"); };
     const sh = $("shareBtn");
@@ -2439,6 +2593,7 @@
   }
   $("ajoutClose").onclick = () => $("ajout").close();
   $("ptClose").onclick = () => $("pointer").close();
+  $("impClose").onclick = () => $("import").close();
 
   $("scanBtn").onclick = openScanner;
   $("scanClose").onclick = () => { stopScanner(); $("scanner").close(); };
