@@ -185,3 +185,8 @@ alter table public.profiles add column if not exists anciens_pseudos text[] not 
 
 -- ===== Outil de maintenance (migration « fusion_series_outil ») =====
 -- public.fusionner_series(de, vers) : regroupe deux séries (numéros en double → « autre tirage »), réservé à la clé serveur
+
+-- ===== Statut au Japon (migration « statut_vo ») : sert à dire si une édition française est terminée ou en cours =====
+alter table public.series add column if not exists statut_vo text;
+alter table public.series add column if not exists tomes_vo int;
+alter table public.series add column if not exists vo_maj timestamptz;

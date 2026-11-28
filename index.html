@@ -256,7 +256,13 @@
   .mine-info { flex: 1; min-width: 0; display: grid; gap: 3px; }
   .mine-info b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mine-info .meta { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mine-prog { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+  .mine-prog { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .mine-prog.seg { background: none; }
+  .mine-extra { font-size: 12px; color: var(--muted); }
+  .mine-extra .etat { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); margin-left: 2px; }
+  .mine-extra .etat.fini { color: var(--gold); border-color: rgba(212,175,55,.5); }
+  .mine-extra .etat.cours { color: var(--sakura); border-color: rgba(255,154,190,.4); }
+  .mine-extra .etat.stop { color: var(--muted); }
   .mine-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--red-deep), var(--red), var(--sakura)); }
   .mine-count { font-family: "Bebas Neue", sans-serif; font-size: 24px; color: var(--white); white-space: nowrap; }
   .mine-count small { font-size: 16px; color: var(--muted); }
@@ -533,6 +539,9 @@
       readMark: "📖 Marquer comme lu", readDone: "📖 Lu ✓", readL: "lus", readOf: (a, b) => `lus ${a} / ${b}`,
       tab_collection: "Collection", tab_pile: "Pile à lire", tab_souhaits: "Souhaits",
       pileHint: "Les tomes que tu possèdes mais n'as pas encore lus.", emptyPile: "Rien à lire : tu es à jour ! 🎉",
+      etatFini: "Édition terminée", etatCours: "Édition en cours", etatPause: "En pause au Japon", etatStop: "Arrêtée",
+      plusEds: n => `+ ${n} autre${n > 1 ? "s" : ""} édition${n > 1 ? "s" : ""}`, plusSpe: n => `${n} édition${n > 1 ? "s" : ""} spéciale${n > 1 ? "s" : ""}`,
+      plusCoffrets: n => `${n} coffret${n > 1 ? "s" : ""}`, nTomesSur: (a, b) => `${a} / ${b} tome${b > 1 ? "s" : ""}`,
       cropTitle: "Recadrer l'image", cropHint: "Fais glisser l'image pour choisir la zone, zoome avec le curseur.", cropOk: "✓ Utiliser cette zone",
       pseudoL: "Pseudo (3 à 24 caractères : lettres, chiffres, . _ -)", pseudoBad: "Pseudo invalide : 3 à 24 caractères, lettres, chiffres, . _ - seulement.",
       pseudoPris: "Ce pseudo est déjà pris.", lienProfil: "Lien de ton profil :", lienPrive: "(visible par les autres seulement si ton profil est public)", copier: "Copier",
@@ -661,6 +670,9 @@
         "Time Manipulation": "Time travel", "Super Power": "Superpowers", Idol: "Idols" },
       readMark: "📖 Mark as read", readDone: "📖 Read ✓", readL: "read", readOf: (a, b) => `read ${a} / ${b}`,
       tab_collection: "Collection", tab_pile: "To read", tab_souhaits: "Wishlist",
+      etatFini: "Edition complete", etatCours: "Edition ongoing", etatPause: "On hiatus in Japan", etatStop: "Discontinued",
+      plusEds: n => `+ ${n} other edition${n > 1 ? "s" : ""}`, plusSpe: n => `${n} special edition${n > 1 ? "s" : ""}`,
+      plusCoffrets: n => `${n} box${n > 1 ? "es" : ""}`, nTomesSur: (a, b) => `${a} / ${b} volume${b > 1 ? "s" : ""}`,
       cropTitle: "Crop the image", cropHint: "Drag the image to pick the area, zoom with the slider.", cropOk: "✓ Use this area",
       pseudoL: "Username (3–24 characters: letters, digits, . _ -)", pseudoBad: "Invalid username: 3–24 characters, letters, digits, . _ - only.",
       pseudoPris: "This username is already taken.", lienProfil: "Your profile link:", lienPrive: "(others can see it only if your profile is public)", copier: "Copy",
@@ -862,7 +874,7 @@
   }
   const boutonsEdition = (s, normaux) => state.user ? `<div class="ed-actions">
       ${normaux.length ? `<button data-pointer="${s.id}">${t("pointer")}</button>` : ""}
-      ${s.statut !== "terminée" ? `<button data-suivre="${s.id}" class="${state.suivis.has(s.id) ? "on" : ""}" aria-pressed="${state.suivis.has(s.id)}">${state.suivis.has(s.id) ? t("following") : t("follow")}</button>` : ""}</div>` : "";
+      ${etatEdition(s, Math.max(0, ...normaux.map(v => v.numero))) !== "fini" ? `<button data-suivre="${s.id}" class="${state.suivis.has(s.id) ? "on" : ""}" aria-pressed="${state.suivis.has(s.id)}">${state.suivis.has(s.id) ? t("following") : t("follow")}</button>` : ""}</div>` : "";
   function bindBoutonsEdition(vols, series) {
     app.querySelectorAll("[data-suivre]").forEach(b => b.onclick = () => basculerSuivi(+b.dataset.suivre));
     app.querySelectorAll("[data-pointer]").forEach(b => b.onclick = () => {
@@ -1596,6 +1608,58 @@
     app.querySelectorAll("[data-mine]").forEach(b => b.onclick = () => { state.view = b.dataset.mine; render(); });
   }
 
+
+  // Édition terminée ou en cours : statut connu, sinon déduit de l'œuvre au Japon (AniList) et du dernier tome paru ici
+  const COFFRETS = ["coffret", "starter", "bundle"];
+  function etatEdition(se, dernier) {
+    const st = (se.statut ?? "").toLowerCase();
+    if (/termin|fini|complet/.test(st)) return "fini";
+    if (/arr[êe]t|abandon/.test(st)) return "stop";
+    if (se.statut_vo === "FINISHED" && se.tomes_vo && dernier >= se.tomes_vo) return "fini";
+    if (se.statut_vo === "HIATUS") return "pause";
+    if (se.statut_vo === "CANCELLED" && se.tomes_vo && dernier >= se.tomes_vo) return "stop";
+    if (["RELEASING", "FINISHED", "CANCELLED", "NOT_YET_RELEASED"].includes(se.statut_vo) || /cours/.test(st)) return "cours";
+    return null;
+  }
+  const etatHtml = e => e ? `<span class="etat ${e === "fini" ? "fini" : e === "cours" ? "cours" : "stop"}">${t({ fini: "etatFini", cours: "etatCours", pause: "etatPause", stop: "etatStop" }[e])}</span>` : "";
+  // barre découpée : un segment par tome, plein si possédé
+  function barreTomes(possedes, total) {
+    if (total > 200 || total < 1) return `<span class="mine-prog"><i style="width:${Math.min(100, Math.round(possedes.size / Math.max(total, 1) * 100))}%"></i></span>`;
+    const pas = 100 / total, stops = [];
+    for (let n = 1; n <= total; n++) {
+      const c = possedes.has(n) ? "var(--red)" : "var(--line)";
+      const a = ((n - 1) * pas).toFixed(3), b = (n * pas).toFixed(3), gap = total <= 60 ? Math.min(0.6, pas * 0.12).toFixed(3) : 0;
+      stops.push(`${c} ${a}%`, `${c} ${(b - gap).toFixed(3)}%`, `transparent ${(b - gap).toFixed(3)}%`, `transparent ${b}%`);
+    }
+    return `<span class="mine-prog seg" style="background:linear-gradient(90deg,${stops.join(",")})"></span>`;
+  }
+  // infos manquantes (statut au Japon) des séries de la collection : demandées petit à petit en arrière-plan
+  state.voDemandes ??= new Set();
+  async function enrichirStatuts(groupes) {
+    if (isOffline() || state.voEnCours) return;
+    const aFaire = [...new Map(groupes.filter(g => g.se.id && !g.se.vo_maj && !state.voDemandes.has(cleOeuvre(g.se))).map(g => [cleOeuvre(g.se), g.se])).values()].slice(0, 40);
+    if (!aFaire.length) return;
+    state.voEnCours = true;
+    let changes = 0;
+    for (const se of aFaire) {
+      state.voDemandes.add(cleOeuvre(se));
+      try {
+        const r = await fetch(`${URL_SB}/functions/v1/genres`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titre: se.titre }) });
+        const res = await r.json();
+        for (const e of state.series.filter(x => cleOeuvre(x) === cleOeuvre(se))) {
+          e.statut_vo = res.statut_vo ?? null; e.tomes_vo = res.tomes_vo ?? null; e.vo_maj = new Date().toISOString();
+          if (res.genres) e.genres = res.genres; if (res.titres) e.titres_alt = res.titres; if (res.nsfw) e.nsfw = true;
+        }
+        changes++;
+      } catch { /* suivant */ }
+      await new Promise(ok => setTimeout(ok, 900)); // AniList limite le rythme des demandes
+      if (changes % 10 === 0 && ["collection", "souhaits", "pile"].includes(state.view)) render();
+    }
+    state.voEnCours = false;
+    local.set("series", state.series);
+    if (["collection", "souhaits", "pile"].includes(state.view)) render();
+  }
+
   function dessinerMine(kind, haut, vols, first) {
     state.ouverts ??= new Set(store.get("isekaz.ouverts", []));
     const hauteur = window.scrollY;
@@ -1607,9 +1671,16 @@
       const se = state.series.find(x => x.id === sid) ?? vs[0].series ?? {};
       // total = dernier numéro paru (un tome encore absent du catalogue compte quand même), sinon nombre de tomes connus
       const connus = mem.get(sid)?.vols?.filter(v => !v.variante) ?? [];
-      const total = Math.max(se.nb_tomes ?? 0, ...connus.map(v => v.numero), connus.length || (se.volumes?.[0]?.count ?? 0), vs.length);
-      return { sid, se, vs: vs.sort((a, b) => a.numero - b.numero), total };
+      const normaux = vs.filter(v => !v.variante);
+      const total = Math.max(se.nb_tomes ?? 0, ...connus.map(v => v.numero), connus.length || (se.volumes?.[0]?.count ?? 0), normaux.length);
+      return { sid, se, vs: vs.sort((a, b) => a.numero - b.numero), total, normaux,
+        speciaux: vs.filter(v => v.variante && !COFFRETS.includes(v.variante)), coffrets: vs.filter(v => COFFRETS.includes(v.variante)),
+        dernier: Math.max(0, ...connus.map(v => v.numero), ...normaux.map(v => v.numero)) };
     }).filter(g => !filtre || `${g.se.titre} ${g.se.editeur ?? ""}`.toLowerCase().includes(filtre));
+    // autres éditions de la même œuvre où le membre a aussi des tomes
+    const parOeuvre = new Map();
+    groupes.forEach(g => { const k = cleOeuvre(g.se); parOeuvre.set(k, (parOeuvre.get(k) ?? 0) + 1); });
+    setTimeout(() => enrichirStatuts(groupes), 300);
     const tri = state.triMine ?? "alpha";
     groupes.sort((a, b) => tri === "prog" ? (b.vs.length / b.total) - (a.vs.length / a.total)
       : tri === "nb" ? b.vs.length - a.vs.length : (a.se.titre ?? "").localeCompare(b.se.titre ?? "", lang));
@@ -1623,17 +1694,20 @@
         <button class="btn ghost" id="toutDeplier">${tousOuverts ? t("collapseAll") : t("expandAll")}</button></div>
       <div class="mine-list">${groupes.map(g => {
         const ouvert = state.ouverts.has(g.sid);
-        const v0 = g.vs[0], img = v0.photo_url || v0.couverture_url || (v0.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v0.isbn13}-S.jpg?default=false` : "");
-        const pct = Math.min(100, Math.round(g.vs.length / Math.max(g.total, 1) * 100));
+        const v0 = g.normaux[0] ?? g.vs[0];
+        const autresEds = (parOeuvre.get(cleOeuvre(g.se)) ?? 1) - 1;
+        const extra = [autresEds ? t("plusEds", autresEds) : "", g.speciaux.length ? t("plusSpe", g.speciaux.length) : "", g.coffrets.length ? t("plusCoffrets", g.coffrets.length) : ""].filter(Boolean);
         return `<div class="mine-item ${ouvert ? "open" : ""}">
           <button class="mine-head" data-toggle="${g.sid}" aria-expanded="${ouvert}">
-            <span class="mine-cover">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
+            <span class="mine-cover">${imgCouv(v0, "S")}</span>
             <span class="mine-info"><b>${esc(g.se.titre ?? "")}</b>
               <span class="meta">${esc([g.se.edition, g.se.editeur, (g.se.langue || "fr").toUpperCase()].filter(Boolean).join(" · "))}</span>
-              ${kind === "collection" ? `<span class="mine-prog"><i style="width:${pct}%"></i></span>
+              ${kind === "collection" ? `<span class="mine-extra">${esc(t("nTomesSur", g.normaux.length, g.total))}${extra.length ? " " + esc(extra.join(" & ")) : ""}
+                  ${etatHtml(etatEdition(g.se, g.dernier)) ? " • " + etatHtml(etatEdition(g.se, g.dernier)) : ""}</span>
+                ${barreTomes(new Set(g.normaux.map(v => v.numero)), g.total)}
                 <span class="meta" style="font-size:12px">${t("readOf", g.vs.filter(v => state.coll.get(v.id)?.lu).length, g.vs.length)}</span>`
                 : kind === "doubles" ? `<span class="dbl-list">${esc(t("dblOf", g.vs.map(v => `${t("tome")} ${v.numero} ×${state.coll.get(v.id)?.quantite ?? 2}`).join(", ")))}</span>` : ""}</span>
-            <span class="mine-count">${kind === "collection" ? `${g.vs.length}<small> / ${g.total}</small>`
+            <span class="mine-count">${kind === "collection" ? `${g.normaux.length}<small> / ${g.total}</small>`
               : kind === "doubles" ? `${g.vs.reduce((a, v) => a + (state.coll.get(v.id)?.quantite ?? 2) - 1, 0)}<small> ${t("nDbl", "").trim()}</small>` : g.vs.length}</span>
             <span class="mine-chev">${ouvert ? "▴" : "▾"}</span></button>
           ${ouvert ? `<div class="row" data-row="m-${g.sid}">${g.vs.map(v => tile(v, g.se)).join("")}</div>
@@ -1719,7 +1793,7 @@
   state.genresDemandes ??= new Set();
   async function enrichirGenres(toutes, vols) {
     const key = cleOeuvre(toutes[0]);
-    if (isOffline() || toutes.every(e => e.genres_maj && e.titres_maj) || state.genresDemandes.has(key)) return;
+    if (isOffline() || toutes.every(e => e.genres_maj && e.titres_maj && e.vo_maj) || state.genresDemandes.has(key)) return;
     state.genresDemandes.add(key);
     try {
       const r = await fetch(`${URL_SB}/functions/v1/genres`, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -1731,7 +1805,7 @@
         return;
       }
       if (!res.genres) return;
-      for (const e of toutes) { e.titres_alt = res.titres ?? e.titres_alt; e.titres_maj = new Date().toISOString(); if (res.nsfw) e.nsfw = true; e.genres = res.genres; e.genres_maj = new Date().toISOString(); if (!e.public && res.public) e.public = res.public; }
+      for (const e of toutes) { e.titres_alt = res.titres ?? e.titres_alt; e.titres_maj = new Date().toISOString(); if (res.nsfw) e.nsfw = true; e.statut_vo = res.statut_vo ?? e.statut_vo; e.tomes_vo = res.tomes_vo ?? e.tomes_vo; e.vo_maj = e.titres_maj; e.genres = res.genres; e.genres_maj = new Date().toISOString(); if (!e.public && res.public) e.public = res.public; }
       local.set("series", state.series);
       if (state.view === "oeuvre" && state.oeuvre === key) dessinerOeuvre(toutes, vols, false);
     } catch { /* pas grave : on réessaiera à la prochaine visite */ }
@@ -1792,7 +1866,8 @@
       const normaux = vs.filter(v => !v.variante);
       coffrets.push(...vs.filter(v => ["coffret", "starter", "bundle"].includes(v.variante)).map(v => [v, s]));
       const nomEd = s.edition || t("simple");
-      const statut = s.statut === "terminée" ? t("finie") : s.statut ? t("enCours") : "";
+      const e0 = etatEdition(s, Math.max(0, ...normaux.map(v => v.numero)));
+      const statut = e0 ? t({ fini: "etatFini", cours: "etatCours", pause: "etatPause", stop: "etatStop" }[e0]) : "";
       let html = "";
       if (normaux.length || !vs.length) html += `<div class="ed"><button class="ed-head" data-serie="${s.id}">
           <div class="t">${esc(nomEd)} • ${esc(s.editeur ?? "—")}<span class="chev">›</span></div>

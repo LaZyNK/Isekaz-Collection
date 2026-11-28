@@ -23,7 +23,7 @@ const THEMES = new Set(["School", "Isekai", "Historical", "Martial Arts", "Survi
 const PUBLICS: Record<string, string> = { Shounen: "shonen", Seinen: "seinen", Shoujo: "shojo", Josei: "josei", Kids: "kodomo" };
 
 const QUERY = `query ($s: String) { Page(perPage: 6) { media(search: $s, type: MANGA) {
-  title { romaji english native } synonyms genres isAdult tags { name rank isMediaSpoiler } } } }`;
+  title { romaji english native } synonyms genres isAdult status volumes tags { name rank isMediaSpoiler } } } }`;
 
 async function anilist(s: string): Promise<any[]> {
   try {
@@ -43,7 +43,7 @@ async function seriesDeTitres(titres: string[]) {
   for (const t of titres.slice(0, 10)) {
     const mot = (t.match(/[\p{L}\p{N}]{2,}/u) ?? [t])[0].replace(/[%_]/g, "");
     if (!mot) continue;
-    const { data } = await db.from("series").select("id, titre, edition, editeur, langue, public, genres, genres_maj, titres_alt, titres_maj")
+    const { data } = await db.from("series").select("id, titre, edition, editeur, langue, public, genres, genres_maj, titres_alt, titres_maj, statut_vo, tomes_vo, vo_maj")
       .ilike("titre", `%${mot}%`).limit(300);
     for (const s of data ?? []) if (normT(s.titre) === normT(t)) vus.set(s.id, s);
   }
@@ -100,9 +100,9 @@ Deno.serve(async (req) => {
   if (titre.length < 2) return json({ error: "titre manquant" }, 400);
   let eds = await seriesDeTitres([titre]);
   if (!eds.length) return json({ error: "œuvre inconnue" }, 404);
-  if (eds.every((e: any) => e.genres_maj && e.titres_maj)) {
+  if (eds.every((e: any) => e.genres_maj && e.titres_maj && e.vo_maj)) {
     return json({ genres: eds.find((e: any) => e.genres_maj)?.genres ?? [], public: eds.find((e: any) => e.public)?.public ?? null,
-      titres: eds.find((e: any) => e.titres_alt?.length)?.titres_alt ?? [], source: "base" });
+      titres: eds.find((e: any) => e.titres_alt?.length)?.titres_alt ?? [], statut_vo: eds[0].statut_vo, tomes_vo: eds[0].tomes_vo, source: "base" });
   }
 
   const medias = await anilist(titre);
@@ -149,8 +149,9 @@ Deno.serve(async (req) => {
     await db.from("series").update({
       ...(e.genres_maj ? {} : { genres, genres_maj: maj }), titres_alt: titres, titres_maj: maj,
       ...(pub && !e.public ? { public: pub } : {}), ...(adulte ? { nsfw: true } : {}),
+      statut_vo: m?.status ?? null, tomes_vo: m?.volumes ?? null, vo_maj: maj,
     }).eq("id", e.id);
   }
   return json({ genres: eds.find((e: any) => e.genres_maj)?.genres ?? genres, public: eds.find((e: any) => e.public)?.public ?? pub,
-    titres, fusion, nsfw: adulte, source: "anilist" });
+    titres, fusion, nsfw: adulte, statut_vo: m?.status ?? null, tomes_vo: m?.volumes ?? null, source: "anilist" });
 });
