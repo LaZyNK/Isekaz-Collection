@@ -197,3 +197,8 @@ alter table public.series add column if not exists vo_maj timestamptz;
 -- ===== GIF, cadrage et vues de profil (migration « gifs_profil_vues ») =====
 -- stockage « photos » : jpeg/png/webp/gif, 8 Mo ; profiles.cadrage (zone affichée des images animées) ; profiles.vues
 -- table profil_vues (une vue par visiteur et par jour) + fonction public.voir_profil(profil, visiteur)
+
+-- ===== Photos des membres et ISBN rattachés (migration « photo_tome_et_isbn_rattaches ») =====
+alter table public.volumes add column if not exists isbn_alt text[] not null default '{}';
+-- volumes.isbn_alt : autres ISBN du même tome (faux « autres tirages » regroupés) ; un tel ISBN n'est jamais recréé (déclencheur volumes_isbn_rattache)
+-- public.rattacher_tirage(tirage, vers) : clé serveur ; public.ajouter_photo_tome(volume, url) : membres, pour un tome sans photo

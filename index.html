@@ -640,7 +640,7 @@
       fVol: "Tome n°", fKind: "Type d'édition", fType: "Type de produit", fName: "Nom", fNamePh: "ex. Jaquette exclusive Fnac, Coffret tomes 1 à 3…",
       fProdPh: "ex. Funko Pop Luffy Gear 5", fFranchise: "Série / licence (facultatif)", fBrand: "Éditeur / marque (facultatif)",
       fContent: "Contenu (facultatif)", fContentPh: "ex. Tomes 1 à 3 + poster", fEan: "Code-barres / ISBN (facultatif)", fPhoto: "Photo",
-      fSave: "Ajouter", fSaving: "Envoi…", fNeedLogin: "Connecte-toi pour ajouter au catalogue.", fNeedNet: "Il faut du réseau pour ajouter au catalogue.",
+      fSave: "Ajouter", fSaving: "Envoi…", photoAdd: "Ajouter une image", photoChange: "Changer mon image", photoDone: "Image ajoutée, merci !", fNeedLogin: "Connecte-toi pour ajouter au catalogue.", fNeedNet: "Il faut du réseau pour ajouter au catalogue.",
       fDone: "Merci ! C'est ajouté au catalogue.", fNeedName: "Donne-lui au moins un nom.", fEanTaken: "Ce code-barres est déjà dans le catalogue.",
       addedBy: "ajouté par un membre",
       scan: "Scanner", product: "Fiche produit", isbnPh: "ou tape le code-barres / l'ISBN", aim: "Vise le code-barres (livre, DVD, figurine…)",
@@ -781,7 +781,7 @@
       fVol: "Volume no.", fKind: "Edition type", fType: "Product type", fName: "Name", fNamePh: "e.g. Store-exclusive cover, Box set vol. 1–3…",
       fProdPh: "e.g. Funko Pop Luffy Gear 5", fFranchise: "Series / franchise (optional)", fBrand: "Publisher / brand (optional)",
       fContent: "Contents (optional)", fContentPh: "e.g. Vol. 1–3 + poster", fEan: "Barcode / ISBN (optional)", fPhoto: "Photo",
-      fSave: "Add", fSaving: "Sending…", fNeedLogin: "Log in to add to the catalogue.", fNeedNet: "You need a connection to add to the catalogue.",
+      fSave: "Add", fSaving: "Sending…", photoAdd: "Add a picture", photoChange: "Change my picture", photoDone: "Picture added, thanks!", fNeedLogin: "Log in to add to the catalogue.", fNeedNet: "You need a connection to add to the catalogue.",
       fDone: "Thanks! It's been added to the catalogue.", fNeedName: "Give it at least a name.", fEanTaken: "This barcode is already in the catalogue.",
       addedBy: "added by a member",
       scan: "Scan", product: "Product sheet", isbnPh: "or type the barcode / ISBN", aim: "Point at the barcode (book, DVD, figure…)",
@@ -955,11 +955,12 @@
     const compte = new Map(); isbns.forEach(i => compte.set(i, (compte.get(i) ?? 0) + 1));
     const trouves = new Map(); // volume_id -> { v, quantite }
     const liste = [...compte.keys()];
-    for (let i = 0; i < liste.length; i += 150) {
-      const { data } = await db.from("volumes").select("id, serie_id, numero, isbn13, variante").in("isbn13", liste.slice(i, i + 150));
-      (data ?? []).forEach(v => trouves.set(v.id, { v, quantite: compte.get(v.isbn13) }));
+    const connus = new Set();
+    for (const { v, isbn } of await volumesParIsbn(liste)) {
+      connus.add(isbn);
+      const deja = trouves.get(v.id);
+      trouves.set(v.id, { v, quantite: (deja?.quantite ?? 0) + compte.get(isbn) });
     }
-    const connus = new Set([...trouves.values()].map(x => x.v.isbn13));
     const inconnus = liste.filter(i => !connus.has(i));
     // lignes « Titre 1-12 » : l'œuvre au titre identique, édition française la plus fournie (ou celle nommée dans la ligne)
     const { res, incomprises } = lignesTitres(texte);
@@ -1024,9 +1025,9 @@
         ch.textContent = t("impSearching", i + 1, reste.length); bar.firstElementChild.style.width = `${((i + 1) / reste.length) * 100}%`;
         try { await fetch(`${URL_SB}/functions/v1/recherche`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isbn: reste[i] }) }); } catch { /* suivant */ }
       }
-      const { data } = await db.from("volumes").select("id, serie_id, numero, isbn13, variante").in("isbn13", reste.slice(0, 1000));
-      (data ?? []).forEach(v => r.trouves.set(v.id, { v, quantite: 1 }));
-      r.inconnus = reste.filter(i => !(data ?? []).some(v => v.isbn13 === i));
+      const trouvesIci = await volumesParIsbn(reste);
+      trouvesIci.forEach(({ v }) => r.trouves.set(v.id, { v, quantite: 1 }));
+      r.inconnus = reste.filter(i => !trouvesIci.some(x => x.isbn === i));
       await loadSeries();
       dessinerResultat(r);
     };
@@ -2689,8 +2690,8 @@
       if (vl && s && (isOffline() || vl.titre)) return { ...vl, series: s };
     }
     if (isOffline()) return null;
-    const { data } = await db.from("volumes").select("*, series(*)").eq("isbn13", code).maybeSingle();
-    return data;
+    const { data } = await db.from("volumes").select("*, series(*)").or(`isbn13.eq.${code},isbn_alt.cs.{${code}}`).limit(1);
+    return data?.[0] ?? null;
   }
 
   function renderInconnu(code) {
@@ -2713,6 +2714,7 @@
     const s = v.series ?? {};
     const e = state.coll.get(v.id) ?? { quantite: 0, souhait: false };
     const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false` : "");
+    const photoAMoi = !!(state.user && v.photo_url?.includes(`/photos/${state.user.id}/`));
     let date = "—";
     if (v.date_parution) {
       const n = joursAvant(v.date_parution);
@@ -2725,7 +2727,7 @@
       ? `<div class="qty"><button data-a="minus" aria-label="${esc(t("removeOne"))}">−</button><span>×${e.quantite}${e.quantite > 1 ? ` · ${t("doubles", e.quantite - 1)}` : ""}</span><button data-a="plus" aria-label="${esc(t("addOne"))}">+</button></div>`
       : `<button class="btn" data-a="own">${t("own")}</button><button class="btn ghost" data-a="wish">${e.souhait ? "♥" : "♡"} ${t("wishT")}</button>`;
     $("ficheBody").innerHTML = `<div class="prod">
-        <div class="cover">${v.numero}<img src="${esc(img)}" alt="" style="position:absolute;inset:0" onerror="this.remove()"></div>
+        <div class="cover">${v.numero}<img src="${esc(img)}" alt="" style="position:absolute;inset:0" onerror="this.remove();document.getElementById('photoTome')?.removeAttribute('hidden')"></div>
         <div><h4>${esc(nom)}</h4><div class="meta">${esc([s.titre, s.edition].filter(Boolean).join(" · "))}</div>
           <dl><dt>${t("publisher")}</dt><dd>${esc(s.editeur ?? "—")}</dd>
               <dt>${estLivre(v.isbn13 ?? "") ? t("isbnL") : t("eanL")}</dt><dd class="isbn" style="font-size:13px">${esc(v.isbn13 ?? "—")}</dd>
@@ -2740,7 +2742,29 @@
         ${s.langue && s.langue !== lang ? `<p class="meta" style="font-size:12px">${t("descOther")}</p>` : ""}` : ""}
       <div class="prod-actions">${actions}</div>
       <div class="prod-actions"><button class="btn ghost lu-btn ${e.lu ? "on" : ""}" data-a="lu" aria-pressed="${!!e.lu}">${e.lu ? t("readDone") : t("readMark")}</button>
-        <button class="btn ghost" id="seeSerie">${t("seeSerie")}</button></div>`;
+        <button class="btn ghost" id="seeSerie">${t("seeSerie")}</button></div>
+      ${v.id && state.user ? `<div class="prod-actions" id="photoTome" ${img && !photoAMoi ? "hidden" : ""}>
+        <label class="btn ghost" style="cursor:pointer">📷 ${photoAMoi ? t("photoChange") : t("photoAdd")}
+          <input type="file" accept="image/*" id="photoTomeIn" hidden></label><span class="meta" id="photoTomeEtat" style="font-size:12px;align-self:center"></span></div>` : ""}`;
+    const pin = $("photoTomeIn");
+    if (pin) pin.onchange = async () => {
+      const file = pin.files[0]; if (!file) return;
+      const etat = $("photoTomeEtat"); etat.textContent = t("fSaving");
+      try {
+        const blob = await compresser(file);
+        const chemin = `${state.user.id}/tome-${v.id}-${Date.now()}.jpg`;
+        const up = await db.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+        const url = db.storage.from("photos").getPublicUrl(chemin).data.publicUrl;
+        const { error } = await db.rpc("ajouter_photo_tome", { p_volume: v.id, p_url: url });
+        if (error) throw error;
+        v.photo_url = url;
+        const { data: vols } = await db.from("volumes").select("*").eq("serie_id", v.serie_id).order("numero");
+        if (vols) await rememberVols(v.serie_id, vols);
+        say(t("photoDone")); renderFiche(v);
+        if (state.view === "oeuvre" || state.view === "serie") render();
+      } catch (x) { etat.textContent = x?.message ?? String(x); }
+    };
     const more = $("descMore");
     if (more) more.onclick = () => { const d = $("desc"); d.classList.toggle("short"); more.textContent = d.classList.contains("short") ? t("more") : t("less"); };
     $("seeSerie").onclick = () => { $("fiche").close(); const se = state.series.find(x => x.id === v.serie_id) ?? s;
@@ -2795,6 +2819,18 @@
   }
 
   // ---------- Ajout par les membres : édition spéciale ou nouveau produit ----------
+  // tomes correspondant à une liste d'ISBN : ISBN principal ou ISBN rattaché (même tome vendu sous un autre code)
+  async function volumesParIsbn(liste) {
+    const out = [], cols = "id, serie_id, numero, isbn13, isbn_alt, variante";
+    for (let i = 0; i < liste.length; i += 150) {
+      const part = liste.slice(i, i + 150);
+      const [a, b] = await Promise.all([db.from("volumes").select(cols).in("isbn13", part), db.from("volumes").select(cols).overlaps("isbn_alt", part)]);
+      (a.data ?? []).forEach(v => out.push({ v, isbn: v.isbn13 }));
+      (b.data ?? []).forEach(v => (v.isbn_alt ?? []).filter(x => part.includes(x)).forEach(isbn => out.push({ v, isbn })));
+    }
+    return out;
+  }
+
   async function compresser(file) {
     try {
       const img = await createImageBitmap(file);

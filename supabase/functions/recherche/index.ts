@@ -279,8 +279,9 @@ async function enregistrer(tomes: Tome[]): Promise<number[]> {
 }
 
 async function lireTome(isbn: string) {
-  const { data } = await db.from("volumes").select("*, series(*)").eq("isbn13", isbn).maybeSingle();
-  return data;
+  // ISBN principal, ou ISBN rattaché à un tome existant (même livre vendu sous un autre code)
+  const { data } = await db.from("volumes").select("*, series(*)").or(`isbn13.eq.${isbn},isbn_alt.cs.{${isbn}}`).limit(1);
+  return data?.[0] ?? null;
 }
 
 // Ajoute la série d'un ISBN (et ses autres tomes). Sans numéro de tome (one-shot, coffret…), il devient le n°1 de sa propre fiche.
@@ -404,7 +405,7 @@ Deno.serve(async (req) => {
   const isbn = String(body.isbn ?? "").replace(/[^0-9Xx]/g, "");
   if (isbn) {
     if (!/^97[89]\d{10}$/.test(isbn)) return json({ error: "ISBN-13 invalide" }, 400);
-    const { data: v } = await db.from("volumes").select("serie_id").eq("isbn13", isbn).maybeSingle();
+    const v = await lireTome(isbn);
     if (v) return json({ series: [v.serie_id], source: "base" });
     const ids = await ajouterIsbn(isbn);
     return json({ series: ids, source: ids.length ? "ajout" : "introuvable" });
