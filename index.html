@@ -1506,7 +1506,9 @@
   function couvertures(v, taille = "M") {
     const ol = isbn => `https://covers.openlibrary.org/b/isbn/${isbn}-${taille}.jpg?default=false`;
     const l = [v.photo_url, v.couverture_url];
-    const freres = !v.variante ? (state.voisins?.get(`${v.serie_id}|${v.numero}`) ?? []).filter(x => x.id !== v.id) : [];
+    // seulement les simples réimpressions (même dessin) : jamais une jaquette alternative, un collector ou un coffret
+    const memeDessin = x => !x.variante || x.variante === "autre";
+    const freres = memeDessin(v) ? (state.voisins?.get(`${v.serie_id}|${v.numero}`) ?? []).filter(x => x.id !== v.id && memeDessin(x)) : [];
     freres.forEach(x => l.push(x.photo_url, x.couverture_url));
     if (v.isbn13) l.push(ol(v.isbn13));
     freres.forEach(x => x.isbn13 && l.push(ol(x.isbn13)));
