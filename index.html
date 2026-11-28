@@ -2806,10 +2806,16 @@
   addEventListener("online", async () => { await flushQueue(); await loadSeries(); await loadUser(); render(); await resolveScans(); await syncCatalogue(); prefetchForOffline(); verifierAlertes(); });
   addEventListener("offline", () => updateOffline());
 
+  // Au rechargement (F5), on garde la page affichée : l'adresse est lue avant tout dessin,
+  // et rien ne la réécrit tant que le catalogue et le compte se chargent.
+  const routeDepart = location.hash;
+  { const r = lireRoute(routeDepart); if (VUES.includes(r.view)) state.view = r.view; }
+  routeEnCours = true;
   applyI18n();
   await loadSeries();
   await loadUser();
-  appliquerRoute(location.hash);
+  routeEnCours = false;
+  appliquerRoute(routeDepart);
   verifierAlertes();
   flushQueue().then(resolveScans).then(syncCatalogue).then(prefetchForOffline);
   // sans détecteur intégré, on garde ZXing en réserve pour pouvoir scanner hors ligne
