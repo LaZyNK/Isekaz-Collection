@@ -662,10 +662,10 @@
       nsfwConfirm: "Signaler cette œuvre comme contenu adulte (hentai, érotique) ? Elle sera masquée par défaut pour tout le monde.",
       impTitle: "Importer ma collection", impBtn: "📥 Importer ma collection",
       impMc: "Depuis Mangacollec (toutes les infos, même les éditions spéciales)", impMcBtn: "Isekaz : copier ma collection",
-      impMcEtapes: "<li>Sur ordinateur, affiche la barre de favoris (Ctrl+Maj+B sur Firefox et Chrome) et glisse-y le bouton ci-dessous (ou copie-le et crée un favori avec ce texte comme adresse).</li><li>Ouvre ta page « Collection » sur Mangacollec, puis clique sur ce favori : ta collection est copiée.</li><li>Reviens ici, colle dans la case et clique sur « Lire ».</li>",
+      impMcEtapes: "<li>Sur ordinateur, affiche la barre de favoris (Ctrl+Maj+B sur Firefox et Chrome) et glisse-y le bouton ci-dessous (ou copie-le et crée un favori avec ce texte comme adresse).</li><li>Ouvre ta page « Collection » sur Mangacollec, puis clique sur ce favori : un fichier « isekaz-mangacollec.json » est téléchargé.</li><li>Reviens ici et choisis ce fichier avec « Choisir un fichier ».</li>",
       impMcCopie: "Copier le code du favori",
       impMcConsole: "Sans favori : sur ta page Mangacollec, appuie sur F12 → onglet « Console », colle le script et appuie sur Entrée (Firefox demande d'abord de taper « autoriser le collage »).",
-      impMcConsoleBtn: "Copier le script pour la console", impMcConsoleOk: "Script copié : colle-le dans la console de ta page Mangacollec", impMcCopie2: "Code copié : crée un favori avec ce texte comme adresse", impMcGlisse: "Glisse ce bouton dans ta barre de favoris",
+      impMcConsoleBtn: "Copier le script pour la console", impMcConsoleOk: "Script copié : colle-le dans la console de ta page Mangacollec", impMcConsoleManuel: "Sélectionne le texte ci-dessus (Ctrl+A) et copie-le (Ctrl+C).", impMcCopie2: "Code copié : crée un favori avec ce texte comme adresse", impMcGlisse: "Glisse ce bouton dans ta barre de favoris",
       impCreer: n => `➕ Ajouter les ${n} tomes au catalogue avec les infos de ton fichier`, impCreant: (a, n) => `Ajout ${a} / ${n}…`,
       impHint: "Colle ici ta liste, ou choisis un fichier (CSV, texte, JSON). Le site comprend : les ISBN (codes-barres des tomes), et les lignes « Titre 1-12 » ou « Titre tome 5 ».",
       impEx: "Exemples :\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock tome 3, 4, 7",
@@ -815,10 +815,10 @@
       nsfwConfirm: "Report this title as adult content (hentai, erotic)? It will be hidden by default for everyone.",
       impTitle: "Import my collection", impBtn: "📥 Import my collection",
       impMc: "From Mangacollec (all details, even special editions)", impMcBtn: "Isekaz: copy my collection",
-      impMcEtapes: "<li>On a computer, drag the button below to your bookmarks bar (or copy it and create a bookmark with it as the address).</li><li>Open your “Collection” page on Mangacollec and click that bookmark: your collection is copied.</li><li>Come back here, paste it in the box and click “Read”.</li>",
+      impMcEtapes: "<li>On a computer, drag the button below to your bookmarks bar (or copy it and create a bookmark with it as the address).</li><li>Open your “Collection” page on Mangacollec and click that bookmark: a file “isekaz-mangacollec.json” is downloaded.</li><li>Come back here and pick that file with “Choose a file”.</li>",
       impMcCopie: "Copy the bookmark code",
       impMcConsole: "No bookmark: on your Mangacollec page press F12 → “Console” tab, paste the script and press Enter (Firefox first asks you to type “allow pasting”).",
-      impMcConsoleBtn: "Copy the console script", impMcConsoleOk: "Script copied: paste it in your Mangacollec page console", impMcCopie2: "Code copied: create a bookmark with it as the address", impMcGlisse: "Drag this button to your bookmarks bar",
+      impMcConsoleBtn: "Copy the console script", impMcConsoleOk: "Script copied: paste it in your Mangacollec page console", impMcConsoleManuel: "Select the text above (Ctrl+A) and copy it (Ctrl+C).", impMcCopie2: "Code copied: create a bookmark with it as the address", impMcGlisse: "Drag this button to your bookmarks bar",
       impCreer: n => `➕ Add the ${n} volumes to the catalogue using your file's details`, impCreant: (a, n) => `Adding ${a} / ${n}…`,
       impHint: "Paste your list here or pick a file (CSV, text, JSON). The site understands ISBNs (volume barcodes) and lines like “Title 1-12” or “Title vol 5”.",
       impEx: "Examples:\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock vol 3, 4, 7",
@@ -1110,7 +1110,7 @@
     return data ?? [];
   }
   // Favori à cliquer sur sa page Mangacollec : copie SA collection (ISBN + série, édition, numéro) pour l'import Isekaz
-  const FAVORI_MC = "javascript:" + encodeURIComponent("(async () => { let t = [...document.scripts].map(s => s.textContent).find(x => x.includes(\"DATA_STORE\") && x.includes(\"publicCollection\")); // connect\u00e9 ou arriv\u00e9 par la navigation du site : la page n'embarque pas les donn\u00e9es, on relit la version publique de la page const m = location.pathname.match(/^\\/user\\/([^/]+)/); if (!t && m) { try { t = await (await fetch(`/user/${m[1]}/collection`, { credentials: \"omit\" })).text(); } catch (x) { t = \"\"; } } if (!t || !t.includes(\"DATA_STORE\")) { alert(\"Isekaz : ouvre ta page de collection publique (mangacollec.com/user/TON_PSEUDO/collection), puis r\u00e9essaie.\"); return; } let i = t.indexOf(\"{\", t.indexOf(\"DATA_STORE\")), p = 0, q = false, e = false, j = i; for (; j < t.length; j++) { const c = t[j]; if (q) { if (e) e = false; else if (c === \"\\\\\") e = true; else if (c === '\"') q = false; } else if (c === '\"') q = true; else if (c === \"{\") p++; else if (c === \"}\" && !--p) break; } const d = JSON.parse(t.slice(i, j + 1)), V = d.volumes?.data ?? {}, E = d.editions?.data ?? {}, S = d.series?.data ?? {}, P = d.publishers?.data ?? {}; const pc = Object.values(d.publicCollection ?? {})[0], pos = pc?.[0]?.[1]; const ids = Array.isArray(pos) && pos.length ? pos.map(x => x.volume_id) : Object.keys(V); const tomes = ids.map(id => V[id]).filter(v => v && v.isbn).map(v => { const ed = E[v.edition_id] ?? {}, se = S[ed.series_id] ?? {}; return { isbn: v.isbn, serie: se.title ?? \"\", edition: ed.title ?? \"\", editeur: P[ed.publisher_id]?.title ?? \"\", numero: v.number, titre: v.title ?? \"\" }; }); const txt = JSON.stringify({ source: \"mangacollec\", tomes }); const fin = ok => alert(ok ? `Isekaz : ${tomes.length} tomes copi\u00e9s. Colle-les dans \u00ab Importer ma collection \u00bb sur Isekaz.` : \"Copie le texte affich\u00e9 puis colle-le dans \u00ab Importer ma collection \u00bb sur Isekaz.\"); const montre = () => { const a = document.createElement(\"textarea\"); a.value = txt; a.style.cssText = \"position:fixed;inset:10%;z-index:99999;width:80%;height:60%\"; document.body.append(a); a.select(); fin(false); }; navigator.clipboard?.writeText(txt).then(() => fin(true), montre) ?? montre(); })();");
+  const FAVORI_MC = "javascript:" + encodeURIComponent("(async () => { let t = [...document.scripts].map(s => s.textContent).find(x => x.includes(\"DATA_STORE\") && x.includes(\"publicCollection\")); const m = location.pathname.match(/^\\/user\\/([^/]+)/); if (!t && m) { try { t = await (await fetch(`/user/${m[1]}/collection`, { credentials: \"omit\" })).text(); } catch (x) { t = \"\"; } } if (!t || !t.includes(\"DATA_STORE\")) { alert(\"Isekaz : ouvre ta page de collection publique (mangacollec.com/user/TON_PSEUDO/collection), puis r\u00e9essaie.\"); return; } let i = t.indexOf(\"{\", t.indexOf(\"DATA_STORE\")), p = 0, q = false, e = false, j = i; for (; j < t.length; j++) { const c = t[j]; if (q) { if (e) e = false; else if (c === \"\\\\\") e = true; else if (c === '\"') q = false; } else if (c === '\"') q = true; else if (c === \"{\") p++; else if (c === \"}\" && !--p) break; } const d = JSON.parse(t.slice(i, j + 1)), V = d.volumes?.data ?? {}, E = d.editions?.data ?? {}, S = d.series?.data ?? {}, P = d.publishers?.data ?? {}; const pc = Object.values(d.publicCollection ?? {})[0], pos = pc?.[0]?.[1]; const ids = Array.isArray(pos) && pos.length ? pos.map(x => x.volume_id) : Object.keys(V); const tomes = ids.map(id => V[id]).filter(v => v && v.isbn).map(v => { const ed = E[v.edition_id] ?? {}, se = S[ed.series_id] ?? {}; return { isbn: v.isbn, serie: se.title ?? \"\", edition: ed.title ?? \"\", editeur: P[ed.publisher_id]?.title ?? \"\", numero: v.number, titre: v.title ?? \"\" }; }); const txt = JSON.stringify({ source: \"mangacollec\", tomes }); const url = URL.createObjectURL(new Blob([txt], { type: \"application/json\" })); const lien = Object.assign(document.createElement(\"a\"), { href: url, download: \"isekaz-mangacollec.json\" }); document.body.append(lien); lien.click(); lien.remove(); try { await navigator.clipboard.writeText(txt); } catch (x) { /* pas grave : il y a le fichier */ } alert(`Isekaz : ${tomes.length} tomes export\u00e9s dans le fichier \u00ab isekaz-mangacollec.json \u00bb (dossier T\u00e9l\u00e9chargements). Sur Isekaz : Importer ma collection \u2192 Choisir un fichier.`); })();");
 
   function ouvrirImport() {
     if (!state.user) { openAuth("login"); return; }
@@ -1121,7 +1121,9 @@
         <a class="btn ghost" id="impFavori" href="#" draggable="true" style="display:inline-block">📚 ${t("impMcBtn")}</a>
         <button class="btn ghost" id="impFavoriCopie" style="margin-left:6px">${t("impMcCopie")}</button>
         <p class="meta" style="font-size:12px;margin:8px 0 4px">${t("impMcConsole")}</p>
-        <button class="btn ghost" id="impConsoleCopie">${t("impMcConsoleBtn")}</button></details>
+        <button class="btn ghost" id="impConsoleCopie">${t("impMcConsoleBtn")}</button>
+        <textarea id="impScript" readonly hidden style="height:90px;font-size:11px;margin-top:6px"></textarea>
+        <p class="meta" id="impScriptEtat" style="font-size:12px;margin:4px 0 0"></p></details>
       <textarea id="impTxt" placeholder="${esc(t("impEx"))}"></textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <label class="btn ghost">${t("impFile")}<input type="file" id="impFichier" accept=".csv,.txt,.json,.tsv,text/*,application/json" hidden></label>
@@ -1130,7 +1132,12 @@
     $("impFavori").setAttribute("href", FAVORI_MC);
     $("impFavori").onclick = e => { e.preventDefault(); say(t("impMcGlisse")); };
     $("impFavoriCopie").onclick = async () => { try { await navigator.clipboard.writeText(FAVORI_MC); say(t("impMcCopie2")); } catch { prompt("", FAVORI_MC); } };
-    $("impConsoleCopie").onclick = async () => { const c = decodeURIComponent(FAVORI_MC.slice(11)); try { await navigator.clipboard.writeText(c); say(t("impMcConsoleOk")); } catch { prompt("", c); } };
+    $("impConsoleCopie").onclick = async () => {
+      const c = decodeURIComponent(FAVORI_MC.slice(11)), zone = $("impScript");
+      zone.value = c; zone.hidden = false; zone.focus(); zone.select();
+      let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch { try { ok = document.execCommand("copy"); } catch { /* */ } }
+      $("impScriptEtat").textContent = ok ? t("impMcConsoleOk") : t("impMcConsoleManuel");
+    };
     $("impFichier").onchange = async e => { const f = e.target.files?.[0]; if (f) { $("impTxt").value = (await f.text()).slice(0, 3_000_000); $("impLire").click(); } };
     $("impLire").onclick = async () => {
       const txt = $("impTxt").value; if (!txt.trim()) return;
