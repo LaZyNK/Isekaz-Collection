@@ -189,6 +189,10 @@ def titre_tome_propre(x):
     return "" if not t or t in s_ or s_ in t else t
 
 
+# sous-titres répétés qui sont le nom complet de la série, pas un spin-off
+PAS_SPINOFF = {P.cle(x) for x in ("Great teacher Onizuka", "Naruto next generations", "Shonan junaï gumi")}
+
+
 def scinder(liste):
     """Un même titre BnF qui mélange plusieurs séries : un sous-titre répété sur au moins 3 numéros, qui croise un autre
     sous-titre répété au même numéro, est un spin-off (le plus fréquent reste la série principale). {nom: notices}"""
@@ -197,7 +201,7 @@ def scinder(liste):
         t = titre_tome_propre(x)
         if t:
             nums[t].add(x["numero"])
-    rep = {t for t, ns in nums.items() if len(ns) >= 3}
+    rep = {t for t, ns in nums.items() if len(ns) >= 3 and t not in PAS_SPINOFF}
     if len(rep) < 1:
         return {None: liste}
     compte = defaultdict(int)
