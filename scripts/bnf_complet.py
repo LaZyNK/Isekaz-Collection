@@ -196,12 +196,14 @@ def main():
     tomes = lire(fichiers, stats)
 
     base = None
-    if not a.dry_run:
-        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY")
-        if not url or not key:
-            sys.exit("❌ SUPABASE_URL et SUPABASE_SERVICE_KEY manquantes (ou --dry-run)")
+    url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY")
+    if not a.dry_run and (not url or not key):
+        sys.exit("❌ SUPABASE_URL et SUPABASE_SERVICE_KEY manquantes (ou --dry-run)")
+    if url and key:  # même à blanc : on lit la base (sans rien écrire) pour compter ce qui manque
         base = Base(url, key)
         base.charger()
+        nouveaux = [t for t in tomes.values() if t["isbn13"] not in base.isbns]
+        print(f"   {len(nouveaux)} de ces ISBN ne sont pas encore dans la base")
 
     # séries = titre + éditeur + classe de format, comme le pré-remplissage
     groupes = defaultdict(list)
@@ -211,13 +213,16 @@ def main():
 
     ajoutes = rattaches = series_neuves = 0
     editeurs = defaultdict(int)
-    for (k, editeur, edition), liste in sorted(groupes.items(), key=lambda x: x[0]):
+    for (k, editeur, edition), liste in sorted(groupes.items(), key=lambda x: (x[0][0], x[0][1], x[0][2] or "")):
         titre = max((x["serie"] for x in liste), key=lambda s: sum(c.isupper() for c in s))
         par_num = defaultdict(list)  # (numéro, variante, nom) -> notices, la plus récente en dernier
         for x in sorted(liste, key=lambda x: x["annee"] or ""):
             par_num[(x["numero"], x["variante"], (x["variante_nom"] or "").lower())].append(x)
         editeurs[editeur] += len(par_num)
         if a.dry_run:
+            if base and P.cle(titre) in ("redeyessword", "bleach", "onepiece") and not edition:
+                print(f"   exemple : {titre} ({editeur}) — {len(par_num)} numéros, "
+                      f"{sum(len(n) for n in par_num.values())} notices, autres ISBN : {sum(len(x['autres_isbn']) for n in par_num.values() for x in n)}")
             continue
         avant = len(base.series)
         sid = base.serie(titre, editeur, edition, next((x["auteur"] for x in liste if x["auteur"]), None),

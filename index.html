@@ -2710,15 +2710,85 @@
       const sc = document.createElement("script"); sc.src = TESS; sc.onload = () => ok(window.Tesseract); sc.onerror = ko; document.head.appendChild(sc);
     });
   }
-  function rapprocher(texte) {
-    const plat = " " + normL(texte) + " ", mots = new Set(plat.split(" ").filter(m => m.length >= 2));
-    return regrouper(state.series).map(o => {
-      const tt = normL(o.eds[0].titre), tm = tt.split(" ").filter(m => m.length >= 2);
-      if (!tm.length) return null;
-      const score = plat.includes(" " + tt + " ") ? 1 + tt.length / 100 : tm.filter(m => mots.has(m)).length / tm.length;
-      return score >= .6 && (tm.length > 1 || tt.length >= 4) ? { o, score } : null;
-    }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 6);
+  // Rapprochement texte lu → œuvres du catalogue. La lecture d'une couverture est approximative (polices stylisées) :
+  // on compare mot à mot avec un peu de tolérance, on ignore les mots trop courts, et l'éditeur lu (KUROKAWA…) départage.
+  const LENS_VIDES = new Set("le la les de des du un une et en au aux the of an to in on no ga wo wa tome vol volume".split(" "));
+  function ecartMots(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = d[0]; d[0] = i;
+      for (let j = 1; j <= b.length; j++) { const tmp = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = tmp; }
+    }
+    return d[b.length];
   }
+  function motLu(m, lus) {
+    let best = 0;
+    for (const w of lus) {
+      if (w === m) return 1;
+      if (m.length >= 4 && ecartMots(w, m) <= (m.length >= 7 ? 2 : 1)) best = Math.max(best, .85);
+      else if (w.length >= 4 && m.length - w.length <= 2 && m.length > w.length && m.includes(w)) best = Math.max(best, .8);   // « WORD » pour « SWORD »
+      else if (m.length >= 4 && w.length - m.length <= 3 && w.includes(m)) best = Math.max(best, .85);                        // « PEDEYES » contient « eyes »
+    }
+    return best;
+  }
+  function motsLus(texte) {
+    return [...new Set(normL(texte).split(" ").filter(m => m.length >= 3 && /[aeiouy]/.test(m) && !/^\d+$/.test(m)))];
+  }
+  function rapprocher(texte) {
+    const lus = motsLus(texte);
+    if (!lus.length) return [];
+    const res = regrouper(state.series.filter(x => state.adulte || !x.nsfw)).map(o => {
+      const noms = [...new Set(o.eds.flatMap(e => [e.titre, ...(e.titres_alt ?? [])]).map(normL).filter(Boolean))];
+      let meilleur = null;
+      for (const n of noms) {
+        const sig = n.split(" ").filter(m => m.length >= 3 && !LENS_VIDES.has(m));
+        const total = sig.reduce((a, m) => a + m.length, 0);
+        if (total < 4) continue; // « I'll », « Ki & Hi », « X » : trop court pour une lecture fiable
+        let lu = 0;
+        for (const m of sig) lu += motLu(m, lus) * m.length;
+        const score = lu / total;
+        if (score >= .7 && lu >= 5 && (!meilleur || score + lu / 100 > meilleur.score + meilleur.lu / 100)) meilleur = { score, lu };
+      }
+      if (!meilleur) return null;
+      // l'éditeur imprimé sur la couverture départage « Red Eyes » (Panini) et « Red Eyes Sword » (Kurokawa)
+      const edLu = o.eds.some(e => normL(e.editeur).split(" ").some(m => m.length >= 4 && motLu(m, lus) >= .85));
+      return { o, score: meilleur.score + Math.min(meilleur.lu, 20) / 100 + (edLu ? .25 : 0) };
+    }).filter(Boolean).sort((a, b) => b.score - a.score);
+    return res.filter(r => r.score >= res[0]?.score - .35).slice(0, 6);
+  }
+  // Les titres de manga sont souvent en lettres claires détourées : une seule lecture en rate la moitié.
+  // On lit trois versions de la photo (réduite en gris, texte clair seul, texte foncé seul) et on garde tous les mots.
+  async function lireCouverture(T, fichier, etape) {
+    const bmp = await createImageBitmap(fichier);
+    const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const src = ctx.getImageData(0, 0, w, h);
+    const gris = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < w * h; i++) gris[i] = .299 * src.data[i * 4] + .587 * src.data[i * 4 + 1] + .114 * src.data[i * 4 + 2];
+    const version = f => {
+      const img = ctx.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) { const v = f(gris[i]); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").putImageData(img, 0, 0);
+      return cv;
+    };
+    const passes = [[version(v => v), "11"], [version(v => v > 190 ? 0 : 255), "6"], [version(v => v < 70 ? 0 : 255), "6"]];
+    const worker = await T.createWorker("eng+fra");
+    const morceaux = [];
+    try {
+      for (let i = 0; i < passes.length; i++) {
+        etape(i + 1, passes.length);
+        await worker.setParameters({ tessedit_pageseg_mode: passes[i][1] });
+        const r = await worker.recognize(passes[i][0]);
+        morceaux.push(r?.data?.text ?? "");
+      }
+    } finally { worker.terminate(); }
+    return morceaux.join(" ").replace(/\s+/g, " ").trim();
+  }
+
   async function lens(fichier) {
     stopScanner(); $("scanner").close();
     const fb = $("ficheBody");
@@ -2739,13 +2809,13 @@
       if (!window.Tesseract) fb.innerHTML = `<p class="meta">${t("lensLoading")}</p>`;
       const T = await chargerTesseract();
       fb.innerHTML = `<p class="meta">${t("lensReading")}</p>`;
-      const r = await T.recognize(fichier, "fra+eng");
-      texte = (r?.data?.text ?? "").replace(/\s+/g, " ").trim();
+      texte = await lireCouverture(T, fichier, (i, n) => { fb.innerHTML = `<p class="meta">${t("lensReading")} ${i}/${n}</p>`; });
     } catch { fb.innerHTML = `<p class="empty">${t("lensOffline")}</p>`; return; }
     dessinerLens(texte);
   }
   function dessinerLens(texte) {
     const res = rapprocher(texte), fb = $("ficheBody");
+    texte = motsLus(texte).join(" ");
     fb.innerHTML = `${res.length ? `<b>${t("lensFound")}</b><div class="lens-res">${res.map(({ o }) => `<button class="btn ghost" data-lo="${esc(cleOeuvre(o.eds[0]))}">
         ${esc(o.eds[0].titre)} <small class="meta">${esc(t("nEditions", o.eds.length))}</small></button>`).join("")}</div>` : `<p class="empty">${t("lensNone")}</p>`}
       <p style="margin-top:14px">${t("lensText")}</p>
