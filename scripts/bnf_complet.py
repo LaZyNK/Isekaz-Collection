@@ -183,6 +183,43 @@ class Base(P.Base):
         return n
 
 
+def titre_tome_propre(x):
+    """Titre de tome, sauf s'il répète le nom de la série (« Red eyes sword 2 : Red eyes sword »)."""
+    t, s_ = P.cle(x.get("titre_tome") or ""), P.cle(x["serie"])
+    return "" if not t or t in s_ or s_ in t else t
+
+
+def scinder(liste):
+    """Un même titre BnF qui mélange plusieurs séries : un sous-titre répété sur au moins 3 numéros, qui croise un autre
+    sous-titre répété au même numéro, est un spin-off (le plus fréquent reste la série principale). {nom: notices}"""
+    nums = defaultdict(set)
+    for x in liste:
+        t = titre_tome_propre(x)
+        if t:
+            nums[t].add(x["numero"])
+    rep = {t for t, ns in nums.items() if len(ns) >= 3}
+    if len(rep) < 1:
+        return {None: liste}
+    compte = defaultdict(int)
+    for x in liste:
+        t = titre_tome_propre(x)
+        compte[t if t in rep else ""] += 1
+    principal = max(compte, key=compte.get)
+    conflit = any(len(nums[a_] & nums[b_]) for a_ in rep for b_ in rep | ({""} if principal == "" else set()) if a_ != b_ and b_ in nums) \
+        or (principal == "" and any(len(nums[t] & {x["numero"] for x in liste if not titre_tome_propre(x)}) for t in rep))
+    if not conflit:
+        return {None: liste}
+    noms, out = {}, defaultdict(list)
+    for x in liste:
+        t = titre_tome_propre(x)
+        if t in rep and t != principal:
+            noms.setdefault(t, P.propre(x["titre_tome"]))
+            out[noms[t]].append(x)
+        else:
+            out[None].append(x)
+    return dict(out)
+
+
 def compatibles(a, b):
     """Deux notices décrivent-elles le même livre ? Même édition (arc, Full color…) et pas deux titres de tome différents."""
     if P.cle(P.edition_de(a) or "") != P.cle(P.edition_de(b) or ""):
@@ -255,15 +292,25 @@ def main():
         verifier_alt(base, tomes, a.dry_run)
 
     # séries = titre + éditeur + classe de format, comme le pré-remplissage
-    groupes = defaultdict(list)
+    bruts = defaultdict(list)
     for t in tomes.values():
         ed = base.canonique(t["editeur"]) if base else t["editeur"]
-        groupes[(P.cle(t["serie"]), ed, P.edition_de(t))].append(t)
+        bruts[(P.cle(t["serie"]), ed, P.edition_de(t))].append(t)
+    # spin-offs rangés par la BnF sous le titre de la série (« L'attaque des titans. 4 : Before the fall ») : une édition à part
+    groupes, sous_groupes = {}, set()
+    for (k, ed, edition), liste in bruts.items():
+        for nom, part in scinder(liste).items():
+            cle_g = (k, ed, f"{edition} - {nom}" if (nom and edition) else (nom or edition))
+            groupes.setdefault(cle_g, []).extend(part)
+            if nom:
+                sous_groupes.add(cle_g)
 
     ajoutes = rattaches = series_neuves = 0
     connus = (base.isbns | base.alts) if base else set()
     editeurs = defaultdict(int)
-    for (k, editeur, edition), liste in sorted(groupes.items(), key=lambda x: (x[0][0], x[0][1], x[0][2] or "")):
+    deplaces = 0
+    for (k, editeur, edition), liste in sorted(groupes.items(), key=lambda x: (x[0] not in sous_groupes, x[0][0], x[0][1], x[0][2] or "")):
+        sous_g = (k, editeur, edition) in sous_groupes
         titre = max((x["serie"] for x in liste), key=lambda s: sum(c.isupper() for c in s))
         par_num = defaultdict(list)  # (numéro, variante, nom) -> notices, la plus récente en dernier
         for x in sorted(liste, key=lambda x: x["annee"] or ""):
@@ -274,7 +321,7 @@ def main():
                 print(f"   exemple : {titre} ({editeur}) — {len(par_num)} numéros, "
                       f"{sum(len(n) for n in par_num.values())} notices, autres ISBN : {sum(len(x['autres_isbn']) for n in par_num.values() for x in n)}")
             continue
-        if all(n["isbn13"] in connus for ns in par_num.values() for n in ns):
+        if not sous_g and all(n["isbn13"] in connus for ns in par_num.values() for n in ns):
             continue  # rien de neuf : on ne recrée pas une fiche (ex. une édition renommée à la main)
         avant = len(base.series)
         sid = base.serie(titre, editeur, edition, next((x["auteur"] for x in liste if x["auteur"]), None),
@@ -284,6 +331,18 @@ def main():
         series_neuves += len(base.series) > avant
         vols = base.volumes(sid)
         pris = {(v["numero"], v["variante"], (v["variante_nom"] or "").lower()) for v in vols}
+        if sous_g:  # tomes du spin-off rangés jusqu'ici dans la série principale : ils rejoignent leur édition
+            isbns = [x["isbn13"] for x in liste]
+            for i in range(0, len(isbns), 80):
+                r = requests.get(f"{base.u}/volumes", headers=base.h, timeout=60, params={
+                    "select": "id,serie_id,numero,variante,variante_nom", "isbn13": f"in.({','.join(isbns[i:i + 80])})"})
+                for v in (r.json() if r.ok else []):
+                    c = (v["numero"], v["variante"], (v["variante_nom"] or "").lower())
+                    if v["serie_id"] != sid and c not in pris:
+                        requests.patch(f"{base.u}/volumes", headers=base.h, params={"id": f"eq.{v['id']}"}, json={"serie_id": sid}, timeout=60)
+                        pris.add(c)
+                        deplaces += 1
+            vols = base.volumes(sid)
         rows = []
         for cle_n, notices in par_num.items():
             x = notices[-1]
@@ -304,8 +363,7 @@ def main():
             if not v:
                 continue
             # seulement les notices du même livre : un autre titre de tome au même numéro, c'est un autre livre
-            ref = P.cle(notices[-1]["titre_tome"] or "")
-            memes = [n for n in notices if not ref or not n["titre_tome"] or P.cle(n["titre_tome"]) == ref]
+            memes = [n for n in notices if compatibles(notices[-1], n)]
             tous = {n["isbn13"] for n in memes} | {i for n in memes for i in n["autres_isbn"]}
             nouveaux = sorted(tous - {v["isbn13"]} - set(v["isbn_alt"] or []) - base.isbns)
             if nouveaux:
@@ -317,7 +375,9 @@ def main():
           f"{len(groupes)} séries/éditions")
     print("   éditeurs :", ", ".join(f"{e} {n}" for e, n in sorted(editeurs.items(), key=lambda x: -x[1])[:60]))
     if not a.dry_run:
-        print(f"   {series_neuves} nouvelles séries, {ajoutes} tomes ajoutés, {rattaches} tomes ont reçu d'autres ISBN")
+        print(f"   {series_neuves} nouvelles séries, {ajoutes} tomes ajoutés, {deplaces} tomes rangés dans leur spin-off, "
+              f"{rattaches} tomes ont reçu d'autres ISBN")
+    print(f"   {len(sous_groupes)} spin-offs repérés :", ", ".join(sorted(f"{k[0]} [{k[2]}]" for k in sous_groupes))[:3000])
 
 
 if __name__ == "__main__":
