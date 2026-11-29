@@ -213,9 +213,10 @@ def main():
     groupes = defaultdict(list)
     for t in tomes.values():
         ed = base.canonique(t["editeur"]) if base else t["editeur"]
-        groupes[(P.cle(t["serie"]), ed, P.edition_de_taille(t["taille"]))].append(t)
+        groupes[(P.cle(t["serie"]), ed, P.edition_de(t))].append(t)
 
     ajoutes = rattaches = series_neuves = 0
+    connus = (base.isbns | base.alts) if base else set()
     editeurs = defaultdict(int)
     for (k, editeur, edition), liste in sorted(groupes.items(), key=lambda x: (x[0][0], x[0][1], x[0][2] or "")):
         titre = max((x["serie"] for x in liste), key=lambda s: sum(c.isupper() for c in s))
@@ -228,6 +229,8 @@ def main():
                 print(f"   exemple : {titre} ({editeur}) — {len(par_num)} numéros, "
                       f"{sum(len(n) for n in par_num.values())} notices, autres ISBN : {sum(len(x['autres_isbn']) for n in par_num.values() for x in n)}")
             continue
+        if all(n["isbn13"] in connus for ns in par_num.values() for n in ns):
+            continue  # rien de neuf : on ne recrée pas une fiche (ex. une édition renommée à la main)
         avant = len(base.series)
         sid = base.serie(titre, editeur, edition, next((x["auteur"] for x in liste if x["auteur"]), None),
                          next((x["public"] for x in liste if x["public"]), None), any(x.get("nsfw") for x in liste))
@@ -255,7 +258,10 @@ def main():
             v = par_cle.get(cle_n)
             if not v:
                 continue
-            tous = {n["isbn13"] for n in notices} | {i for n in notices for i in n["autres_isbn"]}
+            # seulement les notices du même livre : un autre titre de tome au même numéro, c'est un autre livre
+            ref = P.cle(notices[-1]["titre_tome"] or "")
+            memes = [n for n in notices if not ref or not n["titre_tome"] or P.cle(n["titre_tome"]) == ref]
+            tous = {n["isbn13"] for n in memes} | {i for n in memes for i in n["autres_isbn"]}
             nouveaux = sorted(tous - {v["isbn13"]} - set(v["isbn_alt"] or []) - base.isbns)
             if nouveaux:
                 lignes.append({"id": v["id"], "isbns": nouveaux})

@@ -93,6 +93,17 @@ def edition_de_taille(taille: str):
     return "Format poche" if n <= 15 else "Grand format" if n <= 24 else "Très grand format"
 
 
+# Sous-titre qui désigne une édition ou un arc à numérotation propre (« full color : l'enfance de Goku. 1 », « 1re partie ») :
+# c'est une édition à part, pas un tome de la série normale (sinon le tome 1 de chaque arc se retrouve au même numéro).
+EDITION_MOTS = re.compile(r"full colou?r|perfect|deluxe|ultimate|kanzenban|en couleurs?|double|int[ée]grale|[ée]dition originale|"
+                          r"star edition|nouvelle [ée]dition|new edition|bunko|\b\d+(?:e|re|ère|eme|ème)\s+partie\b", re.I)
+
+
+def edition_de(t):
+    """Édition d'une notice : un sous-titre d'édition (« Full color - L'enfance de Goku ») sinon la classe de format."""
+    return t.get("edition_nom") or edition_de_taille(t.get("taille"))
+
+
 def propre(t: str) -> str:
     """Nettoie un titre BnF : crochets, guillemets, ponctuation finale, majuscule initiale."""
     t = re.sub(r"[\[\]«»\"]", "", t or "")
@@ -203,7 +214,12 @@ def analyse(rec):
         auteur = " ".join(filter(None, [x.get("b", [""])[0], x.get("a", [""])[0]])).strip()
         if auteur:
             break
-    return {"isbn13": isbn, "numero": n, "serie": propre(serie), "titre_tome": propre(nom_tome) or None,
+    edition_nom = None
+    if sous and nom_tome == sous and EDITION_MOTS.search(sous) and not variante:
+        parts = [propre(x) for x in re.split(r"\s*:\s*|\s+[-–]\s+", sous) if propre(x)]
+        edition_nom = " - ".join(parts)[:120] or None
+        nom_tome = parts[-1] if len(parts) > 1 else None
+    return {"isbn13": isbn, "numero": n, "serie": propre(serie), "titre_tome": propre(nom_tome) or None, "edition_nom": edition_nom,
             "variante": variante, "variante_nom": propre(sous or premier(f["205"], "a") or titre)[:120] if variante else None, "contenu": contenu,
             "public": public_de(f"{titre} " + " ".join(v for tag in ("225", "410", "461", "606", "608") for x in f[tag] for vals in x.values() for v in vals)),
             "langue": langue, "taille": taille, "prix": prix, "annee": annee, "genre": genre, "auteur": auteur or None,
@@ -251,7 +267,8 @@ class Base:
         self.isbns = set()
 
     def charger(self):
-        for table, cols in (("series", "id,titre,edition,editeur"), ("volumes", "isbn13")):
+        self.alts = set()  # ISBN rattachés à un tome (anciens tirages)
+        for table, cols in (("series", "id,titre,edition,editeur"), ("volumes", "isbn13,isbn_alt")):
             start = 0
             while True:
                 r = requests.get(f"{self.u}/{table}", headers={**self.h, "Range": f"{start}-{start + 999}"},
@@ -261,8 +278,10 @@ class Base:
                 for x in rows:
                     if table == "series":
                         self.series.setdefault((cle(x["titre"]), norm(x["editeur"] or ""), norm(x["edition"] or "")), x["id"])
-                    elif x["isbn13"]:
-                        self.isbns.add(x["isbn13"])
+                    else:
+                        if x["isbn13"]:
+                            self.isbns.add(x["isbn13"])
+                        self.alts.update(x.get("isbn_alt") or [])
                 if len(rows) < 1000:
                     break
                 start += 1000
@@ -360,7 +379,7 @@ def main():
         # séries = titre + classe de format (normal / grand format / très grand / poche)
         par_titre = defaultdict(lambda: defaultdict(list))
         for t in tomes.values():
-            par_titre[cle(t["serie"])][edition_de_taille(t["taille"])].append(t)
+            par_titre[cle(t["serie"])][edition_de(t)].append(t)
         for formats in par_titre.values():
             for edition, liste in formats.items():
                 titre = max((x["serie"] for x in liste), key=lambda s: sum(c.isupper() for c in s))
