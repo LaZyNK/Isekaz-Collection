@@ -206,3 +206,5 @@ alter table public.volumes add column if not exists isbn_alt text[] not null def
 -- (migration « editeur_canonique_ed ») editeur_canonique() retire « Éd. », « éd. », « Éditions » et unifie Tonkam, Ankama
 -- (migrations « creer_tomes_import », « creer_tomes_import_v2 ») public.norm_titre(text) ; public.creer_tomes_import(lignes jsonb) :
 --   un membre ajoute au catalogue les tomes de SA collection inconnus, avec les infos de son fichier (favori Mangacollec)
+-- (migrations « creer_tomes_import_sans_isbn », « creer_tomes_import_titre_court ») : éditions sans ISBN (jaquettes alternatives) retrouvées
+--   par série + numéro + nom d'édition ; titre court (« Tsugai : Daemons… » → « Tsugai ») si le titre complet est inconnu
