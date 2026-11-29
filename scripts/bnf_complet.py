@@ -183,6 +183,45 @@ class Base(P.Base):
         return n
 
 
+def compatibles(a, b):
+    """Deux notices décrivent-elles le même livre ? Même édition (arc, Full color…) et pas deux titres de tome différents."""
+    if P.cle(P.edition_de(a) or "") != P.cle(P.edition_de(b) or ""):
+        return False
+    ta, tb = P.cle(a.get("titre_tome") or ""), P.cle(b.get("titre_tome") or "")
+    return not ta or not tb or ta == tb
+
+
+def verifier_alt(base, tomes, dry_run):
+    """Retire les ISBN rattachés à tort à un tome (ex. Freezer 1 et L'enfance de Goku 1, même numéro mais pas le même livre).
+    Le livre retiré est ensuite ajouté normalement, dans sa bonne édition, par la suite de l'import."""
+    vols, start = [], 0
+    while True:
+        r = requests.get(f"{base.u}/volumes", headers={**base.h, "Range": f"{start}-{start + 999}"}, timeout=60,
+                         params={"select": "id,isbn13,isbn_alt", "isbn_alt": "neq.{}", "order": "id"})
+        r.raise_for_status()
+        vols += r.json()
+        if len(r.json()) < 1000:
+            break
+        start += 1000
+    retires = 0
+    for v in vols:
+        principal = tomes.get(v["isbn13"])
+        if not principal:
+            continue
+        garder = [i for i in v["isbn_alt"] if not tomes.get(i) or compatibles(principal, tomes[i])]
+        if len(garder) == len(v["isbn_alt"]):
+            continue
+        retires += len(v["isbn_alt"]) - len(garder)
+        for i in set(v["isbn_alt"]) - set(garder):
+            base.alts.discard(i)
+            if dry_run:
+                print(f"      à retirer : {i} ({tomes[i]['serie']} {P.edition_de(tomes[i]) or ''} {tomes[i]['numero']} {tomes[i]['titre_tome'] or ''})"
+                      f" du tome {v['isbn13']} ({principal['serie']} {P.edition_de(principal) or ''} {principal['numero']} {principal['titre_tome'] or ''})")
+        if not dry_run:
+            requests.patch(f"{base.u}/volumes", headers=base.h, params={"id": f"eq.{v['id']}"}, json={"isbn_alt": garder}, timeout=60)
+    print(f"   🔎 {len(vols)} tomes avec d'autres ISBN vérifiés : {retires} ISBN rattachés à tort {'(à blanc)' if dry_run else 'retirés'}")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--telecharger", help="dossier où télécharger les fichiers de la BnF, puis les importer")
@@ -208,6 +247,7 @@ def main():
         base.charger()
         nouveaux = [t for t in tomes.values() if t["isbn13"] not in base.isbns]
         print(f"   {len(nouveaux)} de ces ISBN ne sont pas encore dans la base")
+        verifier_alt(base, tomes, a.dry_run)
 
     # séries = titre + éditeur + classe de format, comme le pré-remplissage
     groupes = defaultdict(list)

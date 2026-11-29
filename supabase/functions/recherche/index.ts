@@ -176,6 +176,7 @@ function isbn13de(raw: string): string | null {
   if (d.length === 10) { const c = "978" + d.slice(0, 9); d = c + ((10 - [...c].reduce((a, x, i) => a + +x * (i % 2 ? 3 : 1), 0) % 10) % 10); }
   return /^97[89]\d{10}$/.test(d) ? d : null;
 }
+const EDITION_MOTS = /full colou?r|perfect|deluxe|ultimate|kanzenban|en couleurs?|double|int[ée]grale|[ée]dition originale|star edition|nouvelle [ée]dition|new edition|bunko|\b\d+(?:e|re|ère|eme|ème)\s+partie\b/i;
 const propreT = (x: string) => { const y = clean(x.replace(/[\[\]«»"]/g, "")).replace(/^[\s.,:;/=-]+|[\s.,:;/=-]+$/g, ""); return y ? y[0].toUpperCase() + y.slice(1) : y; };
 
 async function bnf(q: string, cql?: string): Promise<Tome[]> {
@@ -196,6 +197,9 @@ async function bnf(q: string, cql?: string): Promise<Tome[]> {
     if (!isbn) continue;
     const t200 = f("200"), titre = prem(t200, "a"), sous = prem(t200, "i") || prem(t200, "e");
     let n = numDe(prem(t200, "h")), serie = n ? titre : "";
+    // « Dragon Ball. full color : l'enfance de Goku. 1 » : un sous-titre d'édition ou d'arc = une édition à part (sa propre numérotation)
+    const edNom = n && sous && EDITION_MOTS.test(sous)
+      ? sous.split(/\s*:\s*|\s+[-–]\s+/).map(propreT).filter(Boolean).join(" - ").slice(0, 120) : null;
     if (!n) for (const tag of ["461", "410", "225"]) {
       for (const x of f(tag)) { const v = numDe(x.v?.[0] ?? ""); if (v) { n = v; serie = (x.t ?? x.a ?? [""])[0]; break; } }
       if (n) break;
@@ -216,7 +220,7 @@ async function bnf(q: string, cql?: string): Promise<Tome[]> {
     out.push({ titre: propreT(serie), edition: null, editeur, auteur: null, langue: "fr", numero: n, isbn13: isbn,
       date: null, couverture: null, prix: prix ? +`${prix[1]}.${prix[2]}` : null, devise: prix ? "EUR" : null,
       variante: coll ? (/limit/i.test(texte) ? "limitee" : "collector") : null, variante_nom: coll ? propreT(sous || "Édition collector") : null,
-      public: publicDe(genre), taille, description: null, _annee: annee } as any);
+      public: publicDe(genre), taille, description: null, _annee: annee, _edNom: coll ? null : edNom } as any);
   }
   // Format → édition, avec des seuils fixes (comme le script BnF) : 16–20 cm = édition normale,
   // 21–24 cm = « Grand format » (perfect, deluxe…), 25 cm et plus = « Très grand format », 15 cm et moins = « Format poche ».
@@ -224,11 +228,11 @@ async function bnf(q: string, cql?: string): Promise<Tome[]> {
   // un ISBN par numéro : la notice la plus récente
   const garde = new Map<string, any>();
   for (const t of out as any[]) {
-    t.edition = editionDeTaille(t.taille);
+    t.edition = t._edNom ?? editionDeTaille(t.taille);
     const k = `${normT(t.titre)}|${t.editeur}|${t.edition}|${t.numero}|${t.variante ?? ""}`.toLowerCase();
     if (!garde.has(k) || (t._annee ?? "") > (garde.get(k)._annee ?? "")) garde.set(k, t);
   }
-  return [...garde.values()].map(({ taille: _t, _annee: _a, ...t }) => t as Tome);
+  return [...garde.values()].map(({ taille: _t, _annee: _a, _edNom: _e, ...t }) => t as Tome);
 }
 
 // Range les tomes par série et les enregistre ; renvoie les id des séries touchées.
