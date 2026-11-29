@@ -107,6 +107,9 @@ EDITEURS_RE = [(nom, re.compile(r"(?<![a-z])" + re.escape(P.norm(cherche)) + r"(
                for nom, (cherche, que_manga) in P.EDITEURS.items()]
 
 
+GRAPHIES = {}
+
+
 def editeur_de(rec, genre):
     pub = " ; ".join(v for tag in ("214", "210") for x in sf_marc(rec, tag) for v in x.get("c", []))
     np = P.norm(pub)
@@ -116,8 +119,9 @@ def editeur_de(rec, genre):
     for nom, rx, que_manga in EDITEURS_RE:
         if rx.search(np):
             return nom, que_manga, pub
-    nom = re.sub(r"(?i)(^|\s)(mangas?|[ée]ditions?|sas|sarl)(?=\s|,|$)", " ", pub.split(";")[0])
-    return P.propre(re.sub(r"\s+", " ", nom)) or "Inconnu", False, pub
+    nom = re.sub(r"(?i)(^|\s)(mangas?|[ée]d\.|[ée]d(itions?)?|sas|sarl)(?=\s|,|$)", " ", pub.split(";")[0])
+    nom = P.propre(re.sub(r"\s+", " ", nom)) or "Inconnu"
+    return GRAPHIES.setdefault(P.cle(nom), nom), False, pub  # « Média système » = « Media système »
 
 
 def lire(fichiers, stats):
