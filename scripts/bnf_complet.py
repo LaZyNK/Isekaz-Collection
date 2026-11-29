@@ -187,7 +187,12 @@ def compatibles(a, b):
     """Deux notices décrivent-elles le même livre ? Même édition (arc, Full color…) et pas deux titres de tome différents."""
     if P.cle(P.edition_de(a) or "") != P.cle(P.edition_de(b) or ""):
         return False
-    ta, tb = P.cle(a.get("titre_tome") or ""), P.cle(b.get("titre_tome") or "")
+    series = {P.cle(a["serie"]), P.cle(b["serie"])}
+
+    def tome(x):  # « Red eyes sword 2 : Red eyes sword » : le sous-titre qui répète la série n'est pas un titre de tome
+        t = P.cle(x.get("titre_tome") or "")
+        return "" if not t or any(t in s_ or s_ in t for s_ in series) else t
+    ta, tb = tome(a), tome(b)
     return not ta or not tb or ta == tb
 
 
