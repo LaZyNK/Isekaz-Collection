@@ -662,8 +662,10 @@
       nsfwConfirm: "Signaler cette œuvre comme contenu adulte (hentai, érotique) ? Elle sera masquée par défaut pour tout le monde.",
       impTitle: "Importer ma collection", impBtn: "📥 Importer ma collection",
       impMc: "Depuis Mangacollec (toutes les infos, même les éditions spéciales)", impMcBtn: "Isekaz : copier ma collection",
-      impMcEtapes: "<li>Sur ordinateur, glisse le bouton ci-dessous dans ta barre de favoris (ou copie-le et crée un favori avec ce texte comme adresse).</li><li>Ouvre ta page « Collection » sur Mangacollec, puis clique sur ce favori : ta collection est copiée.</li><li>Reviens ici, colle dans la case et clique sur « Lire ».</li>",
-      impMcCopie: "Copier le code du favori", impMcCopie2: "Code copié : crée un favori avec ce texte comme adresse", impMcGlisse: "Glisse ce bouton dans ta barre de favoris",
+      impMcEtapes: "<li>Sur ordinateur, affiche la barre de favoris (Ctrl+Maj+B sur Firefox et Chrome) et glisse-y le bouton ci-dessous (ou copie-le et crée un favori avec ce texte comme adresse).</li><li>Ouvre ta page « Collection » sur Mangacollec, puis clique sur ce favori : ta collection est copiée.</li><li>Reviens ici, colle dans la case et clique sur « Lire ».</li>",
+      impMcCopie: "Copier le code du favori",
+      impMcConsole: "Sans favori : sur ta page Mangacollec, appuie sur F12 → onglet « Console », colle le script et appuie sur Entrée (Firefox demande d'abord de taper « autoriser le collage »).",
+      impMcConsoleBtn: "Copier le script pour la console", impMcConsoleOk: "Script copié : colle-le dans la console de ta page Mangacollec", impMcCopie2: "Code copié : crée un favori avec ce texte comme adresse", impMcGlisse: "Glisse ce bouton dans ta barre de favoris",
       impCreer: n => `➕ Ajouter les ${n} tomes au catalogue avec les infos de ton fichier`, impCreant: (a, n) => `Ajout ${a} / ${n}…`,
       impHint: "Colle ici ta liste, ou choisis un fichier (CSV, texte, JSON). Le site comprend : les ISBN (codes-barres des tomes), et les lignes « Titre 1-12 » ou « Titre tome 5 ».",
       impEx: "Exemples :\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock tome 3, 4, 7",
@@ -814,7 +816,9 @@
       impTitle: "Import my collection", impBtn: "📥 Import my collection",
       impMc: "From Mangacollec (all details, even special editions)", impMcBtn: "Isekaz: copy my collection",
       impMcEtapes: "<li>On a computer, drag the button below to your bookmarks bar (or copy it and create a bookmark with it as the address).</li><li>Open your “Collection” page on Mangacollec and click that bookmark: your collection is copied.</li><li>Come back here, paste it in the box and click “Read”.</li>",
-      impMcCopie: "Copy the bookmark code", impMcCopie2: "Code copied: create a bookmark with it as the address", impMcGlisse: "Drag this button to your bookmarks bar",
+      impMcCopie: "Copy the bookmark code",
+      impMcConsole: "No bookmark: on your Mangacollec page press F12 → “Console” tab, paste the script and press Enter (Firefox first asks you to type “allow pasting”).",
+      impMcConsoleBtn: "Copy the console script", impMcConsoleOk: "Script copied: paste it in your Mangacollec page console", impMcCopie2: "Code copied: create a bookmark with it as the address", impMcGlisse: "Drag this button to your bookmarks bar",
       impCreer: n => `➕ Add the ${n} volumes to the catalogue using your file's details`, impCreant: (a, n) => `Adding ${a} / ${n}…`,
       impHint: "Paste your list here or pick a file (CSV, text, JSON). The site understands ISBNs (volume barcodes) and lines like “Title 1-12” or “Title vol 5”.",
       impEx: "Examples:\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock vol 3, 4, 7",
@@ -1115,7 +1119,9 @@
       <details class="imp-mc"><summary>${t("impMc")}</summary>
         <ol class="meta" style="margin:6px 0;padding-left:18px;font-size:13px;line-height:1.5">${t("impMcEtapes")}</ol>
         <a class="btn ghost" id="impFavori" href="#" draggable="true" style="display:inline-block">📚 ${t("impMcBtn")}</a>
-        <button class="btn ghost" id="impFavoriCopie" style="margin-left:6px">${t("impMcCopie")}</button></details>
+        <button class="btn ghost" id="impFavoriCopie" style="margin-left:6px">${t("impMcCopie")}</button>
+        <p class="meta" style="font-size:12px;margin:8px 0 4px">${t("impMcConsole")}</p>
+        <button class="btn ghost" id="impConsoleCopie">${t("impMcConsoleBtn")}</button></details>
       <textarea id="impTxt" placeholder="${esc(t("impEx"))}"></textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <label class="btn ghost">${t("impFile")}<input type="file" id="impFichier" accept=".csv,.txt,.json,.tsv,text/*,application/json" hidden></label>
@@ -1124,6 +1130,7 @@
     $("impFavori").setAttribute("href", FAVORI_MC);
     $("impFavori").onclick = e => { e.preventDefault(); say(t("impMcGlisse")); };
     $("impFavoriCopie").onclick = async () => { try { await navigator.clipboard.writeText(FAVORI_MC); say(t("impMcCopie2")); } catch { prompt("", FAVORI_MC); } };
+    $("impConsoleCopie").onclick = async () => { const c = decodeURIComponent(FAVORI_MC.slice(11)); try { await navigator.clipboard.writeText(c); say(t("impMcConsoleOk")); } catch { prompt("", c); } };
     $("impFichier").onchange = async e => { const f = e.target.files?.[0]; if (f) { $("impTxt").value = (await f.text()).slice(0, 3_000_000); $("impLire").click(); } };
     $("impLire").onclick = async () => {
       const txt = $("impTxt").value; if (!txt.trim()) return;
