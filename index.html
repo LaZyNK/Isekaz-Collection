@@ -1663,7 +1663,7 @@
     if (state.dispoCat === "classique") return renderCatalogueClassique();
     chargerCouvSeries();
     const f = q.value.trim().toLowerCase();
-    let list = state.series.filter(x => state.adulte || !x.nsfw);
+    let list = state.series.filter(x => (state.adulte || !x.nsfw) && (x.volumes?.[0]?.count ?? 1) > 0); // fiches vides masquées
     if (state.filterIds) list = list.filter(s => state.filterIds.has(s.id));
     else if (f && !/^\d{13}$/.test(f.replace(/[^0-9]/g, ""))) {
       const fn = cleOeuvre({ titre: f });
@@ -1758,7 +1758,7 @@
   // Ancienne disposition (gardée au cas où)
   function renderCatalogueClassique() {
     const f = q.value.trim().toLowerCase();
-    let list = state.series.filter(x => state.adulte || !x.nsfw);
+    let list = state.series.filter(x => (state.adulte || !x.nsfw) && (x.volumes?.[0]?.count ?? 1) > 0); // fiches vides masquées
     if (state.filterIds) list = list.filter(s => state.filterIds.has(s.id));
     else if (f && !/^\d{13}$/.test(f.replace(/[^0-9]/g, ""))) {
       const fn = cleOeuvre({ titre: f });
