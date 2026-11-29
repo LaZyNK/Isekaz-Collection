@@ -56,6 +56,7 @@ COLLECTIONS = {
     "Sakka": ("Sakka", r"sakka"),          # label manga de Casterman
 }
 MANGA_MOTS = re.compile(r"manga|sh[oōô]nen|shounen|seinen|sh[oōô]jo|shoujo|josei|kodomo|webtoon|manhwa|manhua|ki-oon|tonkam|kurokawa|doki|sakka|yaoi|yuri|boy'?s love", re.I)
+FAUSSE_SERIE = re.compile(r"^\s*collection\b|\([A-ZÉÈ][a-zéèêàçô-]+\)\s*$|\s/\s|^(oeuvres?|petit patayo|les essentiels)\b", re.I)
 COLLECTOR = re.compile(r"collector|[ée]dition limit[ée]e|tirage limit[ée]", re.I)
 STARTER = re.compile(r"starter|pack d[ée]couverte|kit de d[ée]marrage", re.I)
 BUNDLE = re.compile(r"bundle|pack\b|lot de", re.I)
@@ -176,6 +177,8 @@ def analyse(rec):
             serie = re.sub(r"(?i)^(coffret|starter( pack)?|pack|bundle)\s*[:-]?\s*", "", titre).split(" - ")[0]
         n = n or 1
     if not n or not serie:
+        return None
+    if FAUSSE_SERIE.search(serie):  # « Collection Boy's love (Brignoles) ; 152 » : une collection d'éditeur, pas une série
         return None
     langue = premier(f["101"], "a")
     taille = ""
