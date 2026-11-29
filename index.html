@@ -483,6 +483,7 @@
   .lien-profil { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   .lien-profil code { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--sakura); word-break: break-all; }
   #impBody textarea { width: 100%; min-height: 150px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 13px/1.4 ui-monospace, monospace; }
+  .imp-mc { margin: 0 0 10px; font-size: 14px; } .imp-mc summary { cursor: pointer; color: var(--sakura); }
   .imp-res { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
   .imp-res b { color: var(--white); }
   .imp-bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 8px 0; }
@@ -660,6 +661,10 @@
       nsfwShow: "J'ai 18 ans ou plus, afficher", nsfwFlag: "🔞 Signaler comme contenu adulte", nsfwFlagOk: "Merci : l'œuvre est maintenant masquée pour les personnes qui n'ont pas activé le contenu adulte.",
       nsfwConfirm: "Signaler cette œuvre comme contenu adulte (hentai, érotique) ? Elle sera masquée par défaut pour tout le monde.",
       impTitle: "Importer ma collection", impBtn: "📥 Importer ma collection",
+      impMc: "Depuis Mangacollec (toutes les infos, même les éditions spéciales)", impMcBtn: "Isekaz : copier ma collection",
+      impMcEtapes: "<li>Sur ordinateur, glisse le bouton ci-dessous dans ta barre de favoris (ou copie-le et crée un favori avec ce texte comme adresse).</li><li>Ouvre ta page « Collection » sur Mangacollec, puis clique sur ce favori : ta collection est copiée.</li><li>Reviens ici, colle dans la case et clique sur « Lire ».</li>",
+      impMcCopie: "Copier le code du favori", impMcCopie2: "Code copié : crée un favori avec ce texte comme adresse", impMcGlisse: "Glisse ce bouton dans ta barre de favoris",
+      impCreer: n => `➕ Ajouter les ${n} tomes au catalogue avec les infos de ton fichier`, impCreant: (a, n) => `Ajout ${a} / ${n}…`,
       impHint: "Colle ici ta liste, ou choisis un fichier (CSV, texte, JSON). Le site comprend : les ISBN (codes-barres des tomes), et les lignes « Titre 1-12 » ou « Titre tome 5 ».",
       impEx: "Exemples :\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock tome 3, 4, 7",
       impFile: "📄 Choisir un fichier", impRead: "Analyser", impWork: "Analyse…",
@@ -807,6 +812,10 @@
       nsfwShow: "I am 18 or older, show it", nsfwFlag: "🔞 Report as adult content", nsfwFlagOk: "Thanks: this title is now hidden for people who haven't enabled adult content.",
       nsfwConfirm: "Report this title as adult content (hentai, erotic)? It will be hidden by default for everyone.",
       impTitle: "Import my collection", impBtn: "📥 Import my collection",
+      impMc: "From Mangacollec (all details, even special editions)", impMcBtn: "Isekaz: copy my collection",
+      impMcEtapes: "<li>On a computer, drag the button below to your bookmarks bar (or copy it and create a bookmark with it as the address).</li><li>Open your “Collection” page on Mangacollec and click that bookmark: your collection is copied.</li><li>Come back here, paste it in the box and click “Read”.</li>",
+      impMcCopie: "Copy the bookmark code", impMcCopie2: "Code copied: create a bookmark with it as the address", impMcGlisse: "Drag this button to your bookmarks bar",
+      impCreer: n => `➕ Add the ${n} volumes to the catalogue using your file's details`, impCreant: (a, n) => `Adding ${a} / ${n}…`,
       impHint: "Paste your list here or pick a file (CSV, text, JSON). The site understands ISBNs (volume barcodes) and lines like “Title 1-12” or “Title vol 5”.",
       impEx: "Examples:\n9782723434621\n9782344050125\nOne Piece 1-105\nBlue Lock vol 3, 4, 7",
       impFile: "📄 Pick a file", impRead: "Analyse", impWork: "Analysing…",
@@ -1049,8 +1058,13 @@
   }
   async function analyserImport(texte) {
     let isbns = isbnsDe(texte);
+    const infos = new Map(); // isbn -> { serie, edition, editeur, numero, titre } (fichier venu du favori Mangacollec, ou JSON équivalent)
     try { // JSON (export de site) : on prend toutes les valeurs qui ressemblent à des ISBN
       const j = JSON.parse(texte); const vals = [];
+      for (const x of (Array.isArray(j?.tomes) ? j.tomes : Array.isArray(j) ? j : [])) {
+        const i = x && isbnsDe(String(x.isbn ?? ""))[0];
+        if (i && x.serie) infos.set(i, { isbn: i, serie: String(x.serie), edition: String(x.edition ?? ""), editeur: String(x.editeur ?? ""), numero: x.numero ?? 1, titre: String(x.titre ?? "") });
+      }
       (function parcours(x) { if (Array.isArray(x)) x.forEach(parcours); else if (x && typeof x === "object") Object.values(x).forEach(parcours); else if (x != null) vals.push(String(x)); })(j);
       isbns = isbnsDe(vals.join("\n"));
     } catch { /* pas du JSON */ }
@@ -1082,7 +1096,7 @@
       const vols = await volsSerie(ed.id);
       for (const n of r.nums) { const v = vols.find(x => x.numero === n && !x.variante); if (v && !trouves.has(v.id)) trouves.set(v.id, { v, quantite: 1 }); }
     }
-    return { trouves, inconnus, incomprises, total: liste.length + res.length };
+    return { trouves, inconnus, incomprises, infos, total: liste.length + res.length };
   }
   async function volsSerie(id) {
     const c = (await volsDe([id])).vols;
@@ -1091,15 +1105,25 @@
     if (data) await rememberVols(id, data);
     return data ?? [];
   }
+  // Favori à cliquer sur sa page Mangacollec : copie SA collection (ISBN + série, édition, numéro) pour l'import Isekaz
+  const FAVORI_MC = "javascript:" + encodeURIComponent("(() => { const t = [...document.scripts].map(s => s.textContent).find(x => x.includes(\"DATA_STORE\")); if (!t) { alert(\"Isekaz : ouvre ta page \u00ab Collection \u00bb sur Mangacollec, puis r\u00e9essaie.\"); return; } let i = t.indexOf(\"{\", t.indexOf(\"DATA_STORE\")), p = 0, q = false, e = false, j = i; for (; j < t.length; j++) { const c = t[j]; if (q) { if (e) e = false; else if (c === \"\\\\\") e = true; else if (c === '\"') q = false; } else if (c === '\"') q = true; else if (c === \"{\") p++; else if (c === \"}\" && !--p) break; } const d = JSON.parse(t.slice(i, j + 1)), V = d.volumes?.data ?? {}, E = d.editions?.data ?? {}, S = d.series?.data ?? {}, P = d.publishers?.data ?? {}; const pc = Object.values(d.publicCollection ?? {})[0], pos = pc?.[0]?.[1]; const ids = Array.isArray(pos) && pos.length ? pos.map(x => x.volume_id) : Object.keys(V); const tomes = ids.map(id => V[id]).filter(v => v && v.isbn).map(v => { const ed = E[v.edition_id] ?? {}, se = S[ed.series_id] ?? {}; return { isbn: v.isbn, serie: se.title ?? \"\", edition: ed.title ?? \"\", editeur: P[ed.publisher_id]?.title ?? \"\", numero: v.number, titre: v.title ?? \"\" }; }); const txt = JSON.stringify({ source: \"mangacollec\", tomes }); const fin = ok => alert(ok ? `Isekaz : ${tomes.length} tomes copi\u00e9s. Colle-les dans \u00ab Importer ma collection \u00bb sur Isekaz.` : \"Copie le texte affich\u00e9 puis colle-le dans \u00ab Importer ma collection \u00bb sur Isekaz.\"); const montre = () => { const a = document.createElement(\"textarea\"); a.value = txt; a.style.cssText = \"position:fixed;inset:10%;z-index:99999;width:80%;height:60%\"; document.body.append(a); a.select(); fin(false); }; navigator.clipboard?.writeText(txt).then(() => fin(true), montre) ?? montre(); })();");
+
   function ouvrirImport() {
     if (!state.user) { openAuth("login"); return; }
     const b = $("impBody");
     b.innerHTML = `<p class="meta" style="margin:0 0 8px">${t("impHint")}</p>
+      <details class="imp-mc"><summary>${t("impMc")}</summary>
+        <ol class="meta" style="margin:6px 0;padding-left:18px;font-size:13px;line-height:1.5">${t("impMcEtapes")}</ol>
+        <a class="btn ghost" id="impFavori" href="#" draggable="true" style="display:inline-block">📚 ${t("impMcBtn")}</a>
+        <button class="btn ghost" id="impFavoriCopie" style="margin-left:6px">${t("impMcCopie")}</button></details>
       <textarea id="impTxt" placeholder="${esc(t("impEx"))}"></textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <label class="btn ghost">${t("impFile")}<input type="file" id="impFichier" accept=".csv,.txt,.json,.tsv,text/*,application/json" hidden></label>
         <button class="btn" id="impLire">${t("impRead")}</button></div>
       <div id="impRes"></div>`;
+    $("impFavori").setAttribute("href", FAVORI_MC);
+    $("impFavori").onclick = e => { e.preventDefault(); say(t("impMcGlisse")); };
+    $("impFavoriCopie").onclick = async () => { try { await navigator.clipboard.writeText(FAVORI_MC); say(t("impMcCopie2")); } catch { prompt("", FAVORI_MC); } };
     $("impFichier").onchange = async e => { const f = e.target.files?.[0]; if (f) { $("impTxt").value = (await f.text()).slice(0, 3_000_000); $("impLire").click(); } };
     $("impLire").onclick = async () => {
       const txt = $("impTxt").value; if (!txt.trim()) return;
@@ -1113,12 +1137,30 @@
     const nouveaux = [...r.trouves.values()].filter(x => !(state.coll.get(x.v.id)?.quantite > 0));
     $("impRes").innerHTML = `<div class="imp-res">
         <div>${t("impFound", r.trouves.size, r.total)}${r.trouves.size - nouveaux.length ? ` · ${t("impDeja", r.trouves.size - nouveaux.length)}` : ""}</div>
-        ${r.inconnus.length ? `<div>${t("impMiss", r.inconnus.length)}</div><button class="btn ghost" id="impChercher">${t("impSearch", r.inconnus.length)}</button>
+        ${r.inconnus.length ? `<div>${t("impMiss", r.inconnus.length)}</div>${r.inconnus.some(i => r.infos?.has(i))
+          ? `<button class="btn" id="impCreer">${t("impCreer", r.inconnus.filter(i => r.infos.has(i)).length)}</button>` : ""}<button class="btn ghost" id="impChercher">${t("impSearch", r.inconnus.length)}</button>
           <div class="imp-bar" hidden><i></i></div>` : ""}
         ${r.incomprises.length ? `<details><summary class="meta">${t("impUnk", r.incomprises.length)}</summary><div class="imp-list">${r.incomprises.slice(0, 300).map(esc).join("<br>")}</div></details>` : ""}
       </div>
       <label class="switch" style="margin-bottom:10px"><input type="checkbox" id="impSouhait"> ${t("impWish")}</label>
       <button class="btn" id="impGo" style="width:100%" ${nouveaux.length ? "" : "disabled"}>${t("impGo", nouveaux.length)}</button>`;
+    const cr = $("impCreer");
+    if (cr) cr.onclick = async () => {
+      cr.disabled = true;
+      const lignes = r.inconnus.filter(i => r.infos.has(i)).map(i => r.infos.get(i));
+      try {
+        for (let k = 0; k < lignes.length; k += 300) {
+          cr.textContent = t("impCreant", Math.min(k + 300, lignes.length), lignes.length);
+          const { error } = await db.rpc("creer_tomes_import", { lignes: lignes.slice(k, k + 300) });
+          if (error) throw error;
+        }
+      } catch (x) { say(x?.message ?? String(x)); }
+      const trouvesIci = await volumesParIsbn(r.inconnus);
+      trouvesIci.forEach(({ v }) => r.trouves.set(v.id, { v, quantite: 1 }));
+      r.inconnus = r.inconnus.filter(i => !trouvesIci.some(x => x.isbn === i));
+      await loadSeries();
+      dessinerResultat(r);
+    };
     const ch = $("impChercher");
     if (ch) ch.onclick = async () => {
       ch.disabled = true; const bar = $("impRes").querySelector(".imp-bar"); bar.hidden = false;

@@ -204,3 +204,5 @@ alter table public.volumes add column if not exists isbn_alt text[] not null def
 -- public.rattacher_tirage(tirage, vers) : clé serveur ; public.ajouter_photo_tome(volume, url) : membres, pour un tome sans photo
 -- (migration « ajouter_isbn_alt_lot ») public.ajouter_isbn_alt(lignes jsonb) : clé serveur, rattache d'un coup d'autres ISBN à des tomes (import BnF complet)
 -- (migration « editeur_canonique_ed ») editeur_canonique() retire « Éd. », « éd. », « Éditions » et unifie Tonkam, Ankama
+-- (migrations « creer_tomes_import », « creer_tomes_import_v2 ») public.norm_titre(text) ; public.creer_tomes_import(lignes jsonb) :
+--   un membre ajoute au catalogue les tomes de SA collection inconnus, avec les infos de son fichier (favori Mangacollec)
