@@ -131,7 +131,11 @@ def lire(fichiers, stats):
                     stats["illisibles"] += 1
                     continue
                 stats["notices"] += 1
-                t = P.analyse(rec)
+                try:
+                    t = P.analyse(rec)
+                except Exception:  # notice abîmée : on passe
+                    stats["illisibles"] += 1
+                    continue
                 if not t:
                     continue
                 if t["langue"] and t["langue"] != "fre":

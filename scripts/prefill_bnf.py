@@ -102,6 +102,8 @@ def propre(t: str) -> str:
 def isbn13(raw: str):
     d = re.sub(r"[^0-9Xx]", "", raw or "").upper()
     if len(d) == 10:
+        if not d[:9].isdigit():  # ISBN mal saisi dans la notice
+            return None
         core = "978" + d[:9]
         d = core + str((10 - sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(core)) % 10) % 10)
     if len(d) != 13 or not d.isdigit() or not d.startswith(("978", "979")):
