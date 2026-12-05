@@ -213,3 +213,7 @@ alter table public.volumes add column if not exists isbn_alt text[] not null def
 alter table public.series add column if not exists codes_presse text[];
 create index if not exists series_codes_presse_idx on public.series using gin (codes_presse);
 -- lier_code_presse(serie, code) : membres connectés, seulement sur une série qui a déjà un code presse (30 codes max)
+
+-- Admins : peuvent modifier / supprimer / ajouter n'importe quelle édition ou tome depuis le site
+create table if not exists public.admins (user_id uuid primary key references auth.users(id) on delete cascade, ajoute_le timestamptz default now());
+-- est_admin() ; politiques « admins … » sur series et volumes ; admin_possesseurs(ids) ; admin_fusionner(de, vers)

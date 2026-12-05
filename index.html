@@ -209,6 +209,12 @@
   .vol-add { position: absolute; inset: auto 50% 14px auto; transform: translateX(50%); width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--red);
              background: rgba(224,40,60,.15); color: var(--white); font: 700 24px/1 Inter, sans-serif; cursor: pointer; }
   .vol-add:hover { background: var(--red); }
+  .vol-adm { position: absolute; left: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
+             background: rgba(10,6,8,.8); color: var(--white); font-size: 15px; cursor: pointer; z-index: 2; }
+  .adm-zone { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .adm-zone h4 { margin: 0; font-size: 14px; }
+  .btn.danger { background: transparent; border: 1px solid #c0392b; color: #ff8a80; }
+  .btn.danger:hover { background: #c0392b; color: #fff; }
   .vol.missing:hover { opacity: .9; }
   .presse-liste { display: flex; flex-direction: column; gap: 8px; }
   .presse-v { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
@@ -775,6 +781,18 @@
       variantes: { collector: "Collector", limitee: "Édition limitée", jaquette_alt: "Jaquette alternative", premier_tirage: "Exclusivité premier tirage",
         jaquette_coffret_dvd: "Jaquette de coffret DVD", coffret: "Coffret", starter: "Starter pack", bundle: "Bundle", autre: "Autre tirage" },
       specials: "Éditions spéciales", nSpecials: n => `✦ ${n} édition${n > 1 ? "s" : ""} spéciale${n > 1 ? "s" : ""}`,
+      admEd: "Admin", admNew: "Nouvelle édition", admTome: "Modifier ce tome (admin)", admEdTitre: "Modifier l'édition", admNewTitre: "Nouvelle édition",
+      admTitre: "Titre de la série", admEdition: "Nom de l'édition (vide = édition simple)", admEditeur: "Éditeur", admAuteur: "Auteur", admNb: "Nombre de tomes prévus",
+      admStatut: "Statut", admStatuts: { "": "—", "en cours": "En cours", "terminée": "Terminée", "arrêtée": "Arrêtée" }, admLangue: "Langue (fr, en…)",
+      admEnregistrer: "Enregistrer", admAjoutTome: "Ajouter un tome", admNum: "N°", admFusion: "Fusionner dans une autre édition",
+      admFusionTxt: "Tous les tomes, collections et abonnements passent dans l'édition choisie, puis celle-ci disparaît.", admFusionBtn: "Fusionner",
+      admFusionOk: (a, b) => `Fusionner « ${a} » dans « ${b} » ? Les tomes en double deviennent des « autres tirages ».`,
+      admSuppr: "Supprimer cette édition", admSupprTome: "Supprimer ce tome",
+      admSupprOk: (nom, nv, np) => `Supprimer définitivement « ${nom} » et ses ${nv} tome(s) ?${np ? `\n\n⚠️ ${np} membre(s) les ont dans leur collection ou leurs souhaits : ils les perdront.` : ""}\n\nC'est irréversible.`,
+      admSupprTomeOk: np => `Supprimer définitivement ce tome ?${np ? `\n\n⚠️ ${np} membre(s) l'ont dans leur collection ou leurs souhaits : ils le perdront.` : ""}\n\nC'est irréversible.`,
+      admDoublon: "Une édition avec ce titre, ce nom et cet éditeur existe déjà : utilise plutôt « Fusionner ».", admFait: "C'est modifié.", admSupprFait: "Supprimé.",
+      admNormal: "Tome normal", admVariante: "Type", admVarNom: "Nom de la version (ex. Couverture rouge)", admContenu: "Contenu (coffret…)",
+      admDeplacer: "Déplacer vers l'édition", admIsbnPris: "Cet ISBN est déjà utilisé par un autre tome.", admTomeTitre: n => `Tome ${n} — admin`,
       tmTitre: n => `Ajouter le tome ${n}`, tmChercher: "Rechercher en ligne", tmRecherche: "Recherche chez la BnF et Google Livres…",
       tmMain: "Ou remplis ce que tu sais (tout est facultatif) :", tmIsbn: "ISBN (code-barres)", tmTitreL: "Titre du tome", tmDate: "Date de parution",
       tmAjouter: n => `Ajouter le tome ${n}`, tmAucun: "Rien trouvé en ligne pour ce tome. Remplis ce que tu sais ci-dessous.",
@@ -1099,9 +1117,11 @@
   const boutonsEdition = (s, normaux) => state.user ? `<div class="ed-actions">
       ${normaux.length ? `<button data-pointer="${s.id}">${t("pointer")}</button>` : ""}
       ${normaux.filter(sansImage).length ? `<button data-images="${s.id}">🖼️ ${t("imgSerieBtn", normaux.filter(sansImage).length)}</button>` : ""}
+      ${state.admin ? `<button data-admed="${s.id}">🛠 ${t("admEd")}</button>` : ""}
       ${etatEdition(s, Math.max(0, ...normaux.map(v => v.numero))) !== "fini" ? `<button data-suivre="${s.id}" class="${state.suivis.has(s.id) ? "on" : ""}" aria-pressed="${state.suivis.has(s.id)}">${state.suivis.has(s.id) ? t("following") : t("follow")}</button>` : ""}</div>` : "";
   function bindBoutonsEdition(vols, series) {
     app.querySelectorAll("[data-suivre]").forEach(b => b.onclick = () => basculerSuivi(+b.dataset.suivre));
+    app.querySelectorAll("[data-admed]").forEach(b => b.onclick = () => ouvrirAdminEdition(series.find(x => x.id === +b.dataset.admed) ?? state.series.find(x => x.id === +b.dataset.admed)));
     app.querySelectorAll("[data-images]").forEach(b => b.onclick = () => {
       const sid = +b.dataset.images, se = series.find(x => x.id === sid);
       ouvrirImagesSerie(se, (vols ?? []).filter(v => v.serie_id === sid && sansImage(v)).sort((a, c) => a.numero - c.numero || (a.variante ? 1 : -1)));
@@ -1464,7 +1484,7 @@
     state.user = session?.user ?? null;
     // jeton expiré sans réseau, ou Supabase qui ne répond pas : on garde le dernier compte connu
     if (!state.user && (isOffline() || res?.error)) state.user = store.get("isekaz.lastUser", null);
-    state.profile = null; state.coll = new Map(); state.suivis = new Set();
+    state.profile = null; state.coll = new Map(); state.suivis = new Set(); state.admin = false;
     if (state.user) {
       store.set("isekaz.lastUser", { id: state.user.id });
       const [{ data: p, error: e1 }, { data: c, error: e2 }] = await Promise.all([
@@ -1477,6 +1497,9 @@
         : (c ?? []).map(({ volumes, ...r }) => ({ ...r, serie_id: volumes?.serie_id ?? null }));
       rows.forEach(r => state.coll.set(r.volume_id, r));
       await chargerSuivis();
+      const adm = await avecDelai(db.rpc("est_admin"), 5000);
+      state.admin = adm?.error ? store.get("isekaz.admin", false) : !!adm?.data;
+      store.set("isekaz.admin", state.admin);
       // les changements pas encore envoyés passent devant ce que dit le serveur
       Object.values(await queueGet()).forEach(o => (o.quantite === 0 && !o.souhait && !o.lu) ? state.coll.delete(o.volume_id) : state.coll.set(o.volume_id, o));
       await saveColl();
@@ -1967,7 +1990,7 @@
       : `<button data-a="own">${t("own")}</button>`;
     const wish = e.quantite > 0 ? "" : `<button data-a="wish" class="${e.souhait ? "on-wish" : ""}" title="${esc(t("wishT"))}" aria-label="${esc(t("wishT"))}" aria-pressed="${e.souhait}">${e.souhait ? "♥" : "♡"}</button>`;
     return `<div class="vol ${e.quantite > 0 ? "owned" : e.souhait ? "wished" : ""}" data-vid="${v.id}">
-      <div class="cover">${v.numero}${imgCouv(v, "M", 'style="position:absolute;inset:0"')}${badge}</div>
+      <div class="cover">${v.numero}${imgCouv(v, "M", 'style="position:absolute;inset:0"')}${badge}${state.admin ? `<button class="vol-adm" data-adm="${v.id}" title="${esc(t("admTome"))}" aria-label="${esc(t("admTome"))}">✎</button>` : ""}</div>
       <div class="info">${v.variante ? `<span class="soon" style="margin:0 0 4px">${esc(t("variantes")[v.variante] ?? v.variante)}</span><br>` : ""}${v.titre && v.serie_type && v.serie_type !== "manga" ? esc(v.titre) : `${t("tome")} ${v.numero}`}
         ${v.variante_nom ? `<br><span class="meta" style="font-size:12px">${esc(v.variante_nom)}</span>` : ""}${v.contenu ? `<br><span class="meta" style="font-size:12px">${esc(v.contenu)}</span>` : ""}
         <br><span class="isbn">${esc(v.isbn13 ?? "")}</span>${nSpe ? `<br><button class="link" data-a="specials" style="font-size:12px">${t("nSpecials", nSpe)}</button>` : ""}</div>
@@ -2030,6 +2053,7 @@
       rows.forEach(r => state.coll.set(r.volume_id, r)); renderAccount(); render();
     };
     app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => ouvrirTomeManquant(s, +b.dataset.add));
+    app.querySelectorAll("[data-adm]").forEach(b => b.onclick = e => { e.stopPropagation(); ouvrirAdminTome(state.vols.find(v => v.id === +b.dataset.adm), s); });
     bindVols(); bindBoutonsEdition(state.vols, [s]);
     setNav();
     if (first) window.scrollTo({ top: 0 });
@@ -2381,6 +2405,7 @@
       <div class="block"><h3>${t("editions")}</h3><p class="meta" id="completion" hidden>⏳ ${t("completing")}</p>${html1}${html2}</div>
       ${coffrets.length ? `<div class="block"><h3>${t("boxes")}</h3><div class="row" data-row="coffrets">${coffrets.map(([v, s]) => tile(v, s, true)).join("")}</div></div>` : ""}
       <p style="margin-top:22px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="addSpecialBtn">${t("addSpecial")}</button>
+        ${state.admin ? `<button class="btn ghost" id="admNewEd">🛠 ${t("admNew")}</button>` : ""}
         ${state.user && !toutes.some(e => e.nsfw) ? `<button class="btn ghost" id="nsfwFlag" style="font-size:13px">${t("nsfwFlag")}</button>` : ""}</p>`;
 
     const nf = $("nsfwFlag");
@@ -2393,6 +2418,7 @@
     };
     app.querySelector(".back").onclick = () => { if (state.depuisApp) history.back(); else { state.view = "catalogue"; render(); } };
     app.querySelectorAll(".ed-head[data-serie]").forEach(b => b.onclick = () => openSerie(+b.dataset.serie));
+    if ($("admNewEd")) $("admNewEd").onclick = () => ouvrirAdminEdition(null, toutes[0]);
     bindBoutonsEdition(vols, toutes);
     bindTiles(vols);
     if (!first) {
@@ -3209,6 +3235,132 @@
     dessiner(numero && numero <= max ? numero : null);
     $("ajout").showModal();
     if (!numero) setTimeout(() => $("ajoutForm").num?.focus(), 50);
+  }
+
+  // ---------- Admin : éditer le catalogue (éditions et tomes) ----------
+  async function apresAdmin(...ids) {
+    await loadSeries();
+    ids.filter(Boolean).forEach(id => { mem.delete(id); local.set(`vols:${id}`, null); });
+    $("ajout").close(); say(t("admFait"));
+    if (state.view === "serie" && !state.series.some(x => x.id === state.serie)) { state.view = "catalogue"; }
+    render();
+  }
+  const editionsSoeurs = s => state.series.filter(x => x.id !== s.id && cleOeuvre(x) === cleOeuvre(s))
+    .sort((a, b) => (a.langue === s.langue ? 0 : 1) - (b.langue === s.langue ? 0 : 1) || (a.edition ?? "").localeCompare(b.edition ?? ""));
+  const nomEdition = x => `${x.edition || t("simple")} • ${x.editeur ?? "—"} (${(x.langue || "fr").toUpperCase()})`;
+
+  function ouvrirAdminEdition(s, base = null) {
+    if (!state.admin) return;
+    const nouveau = !s, x = s ?? { titre: base?.titre ?? "", edition: "", editeur: base?.editeur ?? "", auteur: base?.auteur ?? "", langue: base?.langue ?? "fr",
+      type: base?.type ?? "manga", public: base?.public ?? null };
+    const opts = (obj, sel) => Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}" ${k === (sel ?? "") ? "selected" : ""}>${esc(v)}</option>`).join("");
+    const soeurs = s ? editionsSoeurs(s) : [];
+    $("ajoutTitre").textContent = nouveau ? t("admNewTitre") : t("admEdTitre");
+    $("ajoutForm").innerHTML = `
+      <label>${t("admTitre")}<input name="titre" required maxlength="200" value="${esc(x.titre)}"></label>
+      <label>${t("admEdition")}<input name="edition" maxlength="120" value="${esc(x.edition ?? "")}" placeholder="Smash, Perfect edition, Coffret…"></label>
+      <div class="row2"><label>${t("admEditeur")}<input name="editeur" maxlength="80" value="${esc(x.editeur ?? "")}"></label>
+        <label>${t("admLangue")}<input name="langue" maxlength="5" value="${esc(x.langue || "fr")}"></label></div>
+      <label>${t("admAuteur")}<input name="auteur" maxlength="120" value="${esc(x.auteur ?? "")}"></label>
+      <div class="row2"><label>${t("admNb")}<input name="nb" type="number" min="0" max="1000" value="${x.nb_tomes ?? ""}"></label>
+        <label>${t("admStatut")}<select name="statut">${opts(t("admStatuts"), x.statut ?? "")}</select></label></div>
+      <div class="row2"><label>${t("fType")}<select name="type">${opts(t("types"), x.type || "manga")}</select></label>
+        <label>Public<select name="public">${opts({ "": "—", ...t("publics") }, x.public ?? "")}</select></label></div>
+      <p class="err" id="ajoutErr"></p>
+      <button class="btn" type="submit" id="ajoutOk">${t("admEnregistrer")}</button>
+      ${s ? `<div class="adm-zone"><h4>${t("admAjoutTome")}</h4>
+          <div style="display:flex;gap:8px"><input id="admNum" type="number" min="1" max="1000" placeholder="${t("admNum")}" style="flex:1">
+          <button type="button" class="btn ghost" id="admAjTome">＋</button></div></div>
+        ${soeurs.length ? `<div class="adm-zone"><h4>${t("admFusion")}</h4><p class="meta" style="margin:0">${t("admFusionTxt")}</p>
+          <select id="admVers">${soeurs.map(e => `<option value="${e.id}">${esc(nomEdition(e))}</option>`).join("")}</select>
+          <button type="button" class="btn ghost" id="admFusion">${t("admFusionBtn")}</button></div>` : ""}
+        <button type="button" class="btn danger" id="admSuppr">🗑 ${t("admSuppr")}</button>` : ""}`;
+    const f = $("ajoutForm");
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = $("ajoutErr"), ok = $("ajoutOk"); err.textContent = "";
+      const row = { titre: f.titre.value.trim(), edition: f.edition.value.trim() || null, editeur: f.editeur.value.trim() || null,
+        auteur: f.auteur.value.trim() || null, langue: (f.langue.value.trim() || "fr").toLowerCase(), nb_tomes: f.nb.value ? +f.nb.value : null,
+        statut: f.statut.value || null, type: f.type.value || "manga", public: f.public.value || null };
+      if (!row.titre) { err.textContent = t("fNeedName"); return; }
+      ok.disabled = true;
+      const r = nouveau ? await db.from("series").insert({ ...row, source: "admin", ajoute_par: state.user.id }).select("id").single()
+        : await db.from("series").update(row).eq("id", s.id).select("id").single();
+      ok.disabled = false;
+      if (r.error) { err.textContent = /duplicate|unique/i.test(r.error.message) ? t("admDoublon") : t("error") + r.error.message; return; }
+      if (!nouveau && state.view === "oeuvre") state.oeuvre = cleOeuvre(row);
+      await apresAdmin(r.data.id);
+      if (nouveau) openSerie(r.data.id);
+    };
+    if (!s) { $("ajout").showModal(); return; }
+    $("admAjTome").onclick = () => {
+      const n = +$("admNum").value; if (!(n >= 1)) return $("admNum").focus();
+      $("ajout").close(); ouvrirTomeManquant(s, n);
+    };
+    if ($("admFusion")) $("admFusion").onclick = async () => {
+      const vers = state.series.find(e => e.id === +$("admVers").value);
+      if (!vers || !confirm(t("admFusionOk", nomEdition(s), nomEdition(vers)))) return;
+      const { error } = await db.rpc("admin_fusionner", { de: s.id, vers: vers.id });
+      if (error) { $("ajoutErr").textContent = t("error") + error.message; return; }
+      await apresAdmin(s.id, vers.id); openSerie(vers.id);
+    };
+    $("admSuppr").onclick = async () => {
+      const { data: vs } = await db.from("volumes").select("id").eq("serie_id", s.id);
+      const ids = (vs ?? []).map(v => v.id);
+      const { data: np } = ids.length ? await db.rpc("admin_possesseurs", { ids }) : { data: 0 };
+      if (!confirm(t("admSupprOk", nomEdition(s), ids.length, np ?? 0))) return;
+      const { error } = await db.from("series").delete().eq("id", s.id);
+      if (error) { $("ajoutErr").textContent = t("error") + error.message; return; }
+      ids.forEach(id => state.coll.delete(id));
+      const soeur = soeurs[0];
+      await apresAdmin(s.id); say(t("admSupprFait"));
+      if (soeur) openOeuvre(cleOeuvre(soeur)); else { state.view = "catalogue"; render(); }
+    };
+    $("ajout").showModal();
+  }
+
+  function ouvrirAdminTome(v, s) {
+    if (!state.admin || !v) return;
+    const opts = (obj, sel) => Object.entries(obj).map(([k, l]) => `<option value="${esc(k)}" ${k === (sel ?? "") ? "selected" : ""}>${esc(l)}</option>`).join("");
+    const eds = [s, ...editionsSoeurs(s)];
+    $("ajoutTitre").textContent = t("admTomeTitre", v.numero);
+    $("ajoutForm").innerHTML = `
+      <div class="row2"><label>${t("admNum")}<input name="numero" type="number" min="0" max="1000" required value="${v.numero}"></label>
+        <label>${t("admVariante")}<select name="variante">${opts({ "": t("admNormal"), ...t("variantes") }, v.variante ?? "")}</select></label></div>
+      <label>${t("admVarNom")}<input name="vnom" maxlength="120" value="${esc(v.variante_nom ?? "")}"></label>
+      <label>${t("tmTitreL")}<input name="titre" maxlength="200" value="${esc(v.titre ?? "")}"></label>
+      <div class="row2"><label>${t("tmIsbn")}<input name="isbn" inputmode="numeric" maxlength="17" value="${esc(v.isbn13 ?? "")}"></label>
+        <label>${t("tmDate")}<input name="date" type="date" value="${esc(v.date_parution ?? "")}"></label></div>
+      <label>${t("admContenu")}<input name="contenu" maxlength="200" value="${esc(v.contenu ?? "")}"></label>
+      <label>${t("admDeplacer")}<select name="serie">${eds.map(e => `<option value="${e.id}" ${e.id === s.id ? "selected" : ""}>${esc(nomEdition(e))}</option>`).join("")}</select></label>
+      <p class="err" id="ajoutErr"></p>
+      <button class="btn" type="submit" id="ajoutOk">${t("admEnregistrer")}</button>
+      <button type="button" class="btn danger" id="admSupprTome">🗑 ${t("admSupprTome")}</button>`;
+    const f = $("ajoutForm");
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = $("ajoutErr"); err.textContent = "";
+      let isbn = null;
+      if (f.isbn.value.trim()) {
+        isbn = eanValide(f.isbn.value);
+        if (!isbn) { err.textContent = t("badIsbn"); return; }
+      }
+      const variante = f.variante.value || null;
+      const row = { numero: +f.numero.value, variante, variante_nom: variante ? (f.vnom.value.trim() || null) : (f.vnom.value.trim() || null),
+        titre: f.titre.value.trim() || null, isbn13: isbn, date_parution: f.date.value || null, contenu: f.contenu.value.trim() || null, serie_id: +f.serie.value };
+      const { error } = await db.from("volumes").update(row).eq("id", v.id);
+      if (error) { err.textContent = /duplicate|unique/i.test(error.message) ? t("admIsbnPris") : t("error") + error.message; return; }
+      await apresAdmin(s.id, row.serie_id);
+    };
+    $("admSupprTome").onclick = async () => {
+      const { data: np } = await db.rpc("admin_possesseurs", { ids: [v.id] });
+      if (!confirm(t("admSupprTomeOk", np ?? 0))) return;
+      const { error } = await db.from("volumes").delete().eq("id", v.id);
+      if (error) { $("ajoutErr").textContent = t("error") + error.message; return; }
+      state.coll.delete(v.id);
+      await apresAdmin(s.id); say(t("admSupprFait"));
+    };
+    $("ajout").showModal();
   }
 
   // ---------- Tome manquant d'une série : recherche en ligne ou infos à la main ----------
