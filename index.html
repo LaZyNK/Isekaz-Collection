@@ -460,6 +460,23 @@
   .pt-row button.anchor { outline: 2px solid var(--gold); outline-offset: 2px; }
   .pt-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 12px; }
   .pt-tools .on { border-color: var(--gold); color: var(--gold); }
+  .couv-tabs { margin-bottom: 6px; }
+  .couv-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .couv-grille button { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); position: relative; aspect-ratio: 2/3; }
+  .couv-grille button:hover { border-color: var(--red); box-shadow: var(--glow); }
+  .couv-grille button.charge { opacity: .5; }
+  .couv-grille img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .couv-grille span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; background: rgba(10,6,7,.75); color: var(--muted); padding: 2px 4px; }
+  .couv-edit { position: relative; width: 100%; max-width: 420px; margin: 0 auto; touch-action: none; }
+  .couv-edit canvas { display: block; max-width: 100%; border-radius: 8px; }
+  .couv-edit svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .couv-edit polygon { fill: rgba(224,40,60,.12); stroke: var(--red); stroke-width: 2; }
+  .couv-edit .coin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--red); border: 3px solid var(--white);
+    box-shadow: 0 0 0 2px rgba(0,0,0,.5); cursor: grab; touch-action: none; z-index: 2; }
+  .couv-outils { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .couv-outils .btn { flex: 1 1 auto; }
+  .couv-apercu { display: flex; align-items: center; gap: 10px; }
+  .couv-apercu canvas { width: 80px; height: 120px; border-radius: 6px; border: 1px solid var(--line); }
   .crop-zone { position: relative; width: 100%; overflow: hidden; border-radius: 12px; background: #000; touch-action: none; cursor: grab; border: 1px solid var(--line); }
   .crop-zone.rond { width: min(280px, 80vw); margin: 0 auto; border-radius: 50%; }
   .crop-zone img { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; max-width: none; }
@@ -548,6 +565,11 @@
 <dialog id="fiche" class="sheet">
   <div class="sheet-head"><h3 data-i18n="product"></h3><button class="x" id="ficheClose" aria-label="×">×</button></div>
   <div class="sheet-body" id="ficheBody"></div>
+</dialog>
+
+<dialog id="couvImg" class="sheet">
+  <div class="sheet-head"><h3 data-i18n="imgTitle"></h3><button class="x" id="couvClose" aria-label="×">×</button></div>
+  <div class="sheet-body" id="couvBody"></div>
 </dialog>
 
 <dialog id="recadrage" class="sheet">
@@ -740,7 +762,12 @@
       fVol: "Tome n°", fKind: "Type d'édition", fType: "Type de produit", fName: "Nom", fNamePh: "ex. Jaquette exclusive Fnac, Coffret tomes 1 à 3…",
       fProdPh: "ex. Funko Pop Luffy Gear 5", fFranchise: "Série / licence (facultatif)", fBrand: "Éditeur / marque (facultatif)",
       fContent: "Contenu (facultatif)", fContentPh: "ex. Tomes 1 à 3 + poster", fEan: "Code-barres / ISBN (facultatif)", fPhoto: "Photo",
-      fSave: "Ajouter", fSaving: "Envoi…", autreTirage: "autre tirage du même tome", photoAdd: "Ajouter une image", photoChange: "Changer mon image", photoDone: "Image ajoutée, merci !", fNeedLogin: "Connecte-toi pour ajouter au catalogue.", fNeedNet: "Il faut du réseau pour ajouter au catalogue.",
+      fSave: "Ajouter", fSaving: "Envoi…", imgTitle: "Image du tome", imgWeb: "Chercher en ligne", imgPhoto: "Ma photo", imgSearching: "Recherche d'images…", imgPick: "Touche l'image qui correspond à ton tome :",
+      imgNone: "Aucune image trouvée en ligne pour ce tome. Prends-le en photo !", imgLoadErr: "Impossible de charger cette image, essaie une autre.",
+      imgPhotoHint: "Pose le tome sur une surface unie (table, drap) et photographie-le d'au-dessus : le site retire le fond et redresse la couverture.",
+      imgChoose: "Choisir ou prendre une photo", imgEditHint: "Place les 4 points rouges sur les coins de la couverture, ou laisse « Auto » les trouver.",
+      imgAuto: "Auto (fond + redresser)", imgTrim: "Retirer le fond", imgFull: "Image entière", imgPreview: "Aperçu du résultat", imgBack: "Autres images",
+      imgUse: "Utiliser cette image", imgAutoFail: "Pas réussi à séparer le livre du fond : place les coins à la main.", autreTirage: "autre tirage du même tome", photoAdd: "Ajouter une image", photoChange: "Changer mon image", photoDone: "Image ajoutée, merci !", fNeedLogin: "Connecte-toi pour ajouter au catalogue.", fNeedNet: "Il faut du réseau pour ajouter au catalogue.",
       fDone: "Merci ! C'est ajouté au catalogue.", fNeedName: "Donne-lui au moins un nom.", fEanTaken: "Ce code-barres est déjà dans le catalogue.",
       addedBy: "ajouté par un membre",
       scan: "Scanner", product: "Fiche produit", isbnPh: "ou tape le code-barres / l'ISBN", aim: "Vise le code-barres (livre, DVD, figurine…)",
@@ -894,7 +921,12 @@
       fVol: "Volume no.", fKind: "Edition type", fType: "Product type", fName: "Name", fNamePh: "e.g. Store-exclusive cover, Box set vol. 1–3…",
       fProdPh: "e.g. Funko Pop Luffy Gear 5", fFranchise: "Series / franchise (optional)", fBrand: "Publisher / brand (optional)",
       fContent: "Contents (optional)", fContentPh: "e.g. Vol. 1–3 + poster", fEan: "Barcode / ISBN (optional)", fPhoto: "Photo",
-      fSave: "Add", fSaving: "Sending…", autreTirage: "other printing of the same volume", photoAdd: "Add a picture", photoChange: "Change my picture", photoDone: "Picture added, thanks!", fNeedLogin: "Log in to add to the catalogue.", fNeedNet: "You need a connection to add to the catalogue.",
+      fSave: "Add", fSaving: "Sending…", imgTitle: "Volume picture", imgWeb: "Search online", imgPhoto: "My photo", imgSearching: "Searching pictures…", imgPick: "Tap the picture matching your volume:",
+      imgNone: "No picture found online for this volume. Take a photo of it!", imgLoadErr: "Couldn't load this picture, try another one.",
+      imgPhotoHint: "Lay the volume on a plain surface and shoot it from above: the site removes the background and straightens the cover.",
+      imgChoose: "Choose or take a photo", imgEditHint: "Put the 4 red dots on the cover's corners, or let “Auto” find them.",
+      imgAuto: "Auto (background + straighten)", imgTrim: "Remove background", imgFull: "Whole picture", imgPreview: "Result preview", imgBack: "Other pictures",
+      imgUse: "Use this picture", imgAutoFail: "Couldn't tell the book from the background: place the corners by hand.", autreTirage: "other printing of the same volume", photoAdd: "Add a picture", photoChange: "Change my picture", photoDone: "Picture added, thanks!", fNeedLogin: "Log in to add to the catalogue.", fNeedNet: "You need a connection to add to the catalogue.",
       fDone: "Thanks! It's been added to the catalogue.", fNeedName: "Give it at least a name.", fEanTaken: "This barcode is already in the catalogue.",
       addedBy: "added by a member",
       scan: "Scan", product: "Product sheet", isbnPh: "or type the barcode / ISBN", aim: "Point at the barcode (book, DVD, figure…)",
@@ -3169,27 +3201,9 @@
       <div class="prod-actions"><button class="btn ghost lu-btn ${e.lu ? "on" : ""}" data-a="lu" aria-pressed="${!!e.lu}">${e.lu ? t("readDone") : t("readMark")}</button>
         <button class="btn ghost" id="seeSerie">${t("seeSerie")}</button></div>
       ${v.id && state.user ? `<div class="prod-actions" id="photoTome" ${img && !photoAMoi ? "hidden" : ""}>
-        <label class="btn ghost" style="cursor:pointer">📷 ${photoAMoi ? t("photoChange") : t("photoAdd")}
-          <input type="file" accept="image/*" id="photoTomeIn" hidden></label><span class="meta" id="photoTomeEtat" style="font-size:12px;align-self:center"></span></div>` : ""}`;
-    const pin = $("photoTomeIn");
-    if (pin) pin.onchange = async () => {
-      const file = pin.files[0]; if (!file) return;
-      const etat = $("photoTomeEtat"); etat.textContent = t("fSaving");
-      try {
-        const blob = await compresser(file);
-        const chemin = `${state.user.id}/tome-${v.id}-${Date.now()}.jpg`;
-        const up = await db.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" });
-        if (up.error) throw up.error;
-        const url = db.storage.from("photos").getPublicUrl(chemin).data.publicUrl;
-        const { error } = await db.rpc("ajouter_photo_tome", { p_volume: v.id, p_url: url });
-        if (error) throw error;
-        v.photo_url = url;
-        const { data: vols } = await db.from("volumes").select("*").eq("serie_id", v.serie_id).order("numero");
-        if (vols) await rememberVols(v.serie_id, vols);
-        say(t("photoDone")); renderFiche(v);
-        if (state.view === "oeuvre" || state.view === "serie") render();
-      } catch (x) { etat.textContent = x?.message ?? String(x); }
-    };
+        <button class="btn ghost" id="photoTomeBtn">📷 ${photoAMoi ? t("photoChange") : t("photoAdd")}</button></div>` : ""}`;
+    const pbtn = $("photoTomeBtn");
+    if (pbtn) pbtn.onclick = () => ouvrirImageTome(v, s);
     const more = $("descMore");
     if (more) more.onclick = () => { const d = $("desc"); d.classList.toggle("short"); more.textContent = d.classList.contains("short") ? t("more") : t("less"); };
     $("seeSerie").onclick = () => { $("fiche").close(); const se = state.series.find(x => x.id === v.serie_id) ?? s;
@@ -3254,6 +3268,173 @@
       (b.data ?? []).forEach(v => (v.isbn_alt ?? []).filter(x => part.includes(x)).forEach(isbn => out.push({ v, isbn })));
     }
     return out;
+  }
+
+  // ===== Image d'un tome : recherche en ligne ou photo, puis fond retiré et couverture redressée =====
+  // Les 4 coins de la couverture peuvent être placés à la main ; « Auto » les trouve en séparant le livre du fond.
+  async function envoyerPhotoTome(v, blob) {
+    const chemin = `${state.user.id}/tome-${v.id}-${Date.now()}.jpg`;
+    const up = await db.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" });
+    if (up.error) throw up.error;
+    const url = db.storage.from("photos").getPublicUrl(chemin).data.publicUrl;
+    const { error } = await db.rpc("ajouter_photo_tome", { p_volume: v.id, p_url: url });
+    if (error) throw error;
+    v.photo_url = url;
+    const { data: vols } = await db.from("volumes").select("*").eq("serie_id", v.serie_id).order("numero");
+    if (vols) await rememberVols(v.serie_id, vols);
+  }
+
+  function ouvrirImageTome(v, s) {
+    const dlg = $("couvImg"), body = $("couvBody");
+    const onglets = actif => `<div class="seg couv-tabs"><button data-o="web" class="${actif === "web" ? "on" : ""}">🔎 ${t("imgWeb")}</button>
+      <button data-o="photo" class="${actif === "photo" ? "on" : ""}">📁 ${t("imgPhoto")}</button></div>`;
+    const lierOnglets = () => body.querySelectorAll("[data-o]").forEach(b => b.onclick = () => b.dataset.o === "web" ? enLigne() : maPhoto());
+
+    async function enLigne() {
+      body.innerHTML = `${onglets("web")}<p class="meta">${t("imgSearching")}</p>`; lierOnglets();
+      let images = [];
+      try {
+        const r = await fetch(`${URL_SB}/functions/v1/images`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isbn: v.isbnLu ?? v.isbn13 ?? "", serie: s?.titre ?? "", numero: v.numero }) });
+        images = (await r.json()).images ?? [];
+      } catch { /* rien */ }
+      body.innerHTML = `${onglets("web")}
+        ${images.length ? `<p class="meta" style="margin:8px 0">${t("imgPick")}</p>
+          <div class="couv-grille">${images.map((im, i) => `<button data-i="${i}" title="${esc(im.source)}"><img src="${esc(im.url)}" alt="" loading="lazy"
+            onerror="this.parentElement.remove()"><span>${esc(im.source)}</span></button>`).join("")}</div>`
+          : `<p class="empty">${t("imgNone")}</p>`}`;
+      lierOnglets();
+      body.querySelectorAll(".couv-grille [data-i]").forEach(b => b.onclick = async () => {
+        b.classList.add("charge");
+        try {
+          const r = await fetch(`${URL_SB}/functions/v1/images?url=${encodeURIComponent(images[+b.dataset.i].url)}`);
+          if (!r.ok) throw new Error();
+          editeur(await createImageBitmap(await r.blob()));
+        } catch { b.classList.remove("charge"); say(t("imgLoadErr")); }
+      });
+    }
+
+    function maPhoto() {
+      body.innerHTML = `${onglets("photo")}<p class="meta" style="margin:8px 0">${t("imgPhotoHint")}</p>
+        <label class="btn" style="cursor:pointer;display:inline-block">📷 ${t("imgChoose")}<input type="file" accept="image/*" id="couvFichier" hidden></label>`;
+      lierOnglets();
+      $("couvFichier").onchange = async e => { const f = e.target.files?.[0]; if (f) editeur(await createImageBitmap(f)); };
+    }
+
+    function editeur(bmp) {
+      // image de travail (1600 px au plus)
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
+      const src = Object.assign(document.createElement("canvas"), { width: W, height: H });
+      const sctx = src.getContext("2d", { willReadFrequently: true });
+      sctx.drawImage(bmp, 0, 0, W, H);
+      const pix = sctx.getImageData(0, 0, W, H).data;
+      let coins = [[0, 0], [W, 0], [W, H], [0, H]]; // haut-gauche, haut-droit, bas-droit, bas-gauche
+      body.innerHTML = `<p class="meta" style="margin:0 0 8px">${t("imgEditHint")}</p>
+        <div class="couv-edit" id="couvEdit"><canvas id="couvVue"></canvas>${[0, 1, 2, 3].map(i => `<span class="coin" data-c="${i}"></span>`).join("")}
+          <svg id="couvCadre"><polygon></polygon></svg></div>
+        <div class="couv-outils"><button class="btn ghost" id="couvAuto">✨ ${t("imgAuto")}</button><button class="btn ghost" id="couvFond">✂️ ${t("imgTrim")}</button>
+          <button class="btn ghost" id="couvTout">↺ ${t("imgFull")}</button></div>
+        <div class="couv-apercu"><canvas id="couvRes" width="200" height="300"></canvas><span class="meta">${t("imgPreview")}</span></div>
+        <div class="couv-outils"><button class="btn ghost" id="couvRetour">← ${t("imgBack")}</button><button class="btn" id="couvOk">✓ ${t("imgUse")}</button></div>
+        <p class="meta" id="couvEtat" style="font-size:12px"></p>`;
+      const vue = $("couvVue"), boite = $("couvEdit");
+      const largeur = Math.min(boite.clientWidth || 340, 420), echelle = largeur / W;
+      vue.width = Math.round(W * echelle); vue.height = Math.round(H * echelle);
+      vue.getContext("2d").drawImage(src, 0, 0, vue.width, vue.height);
+      const svg = $("couvCadre"); svg.setAttribute("viewBox", `0 0 ${vue.width} ${vue.height}`);
+      const dessiner = () => {
+        boite.querySelectorAll(".coin").forEach(c => { const [x, y] = coins[+c.dataset.c]; c.style.left = `${x * echelle}px`; c.style.top = `${y * echelle}px`; });
+        svg.querySelector("polygon").setAttribute("points", coins.map(([x, y]) => `${x * echelle},${y * echelle}`).join(" "));
+        redresser($("couvRes"), 200, 300);
+      };
+      boite.querySelectorAll(".coin").forEach(c => c.onpointerdown = e => {
+        e.preventDefault(); c.setPointerCapture(e.pointerId);
+        const r = vue.getBoundingClientRect();
+        c.onpointermove = m => { coins[+c.dataset.c] = [Math.max(0, Math.min(W, (m.clientX - r.left) / echelle)), Math.max(0, Math.min(H, (m.clientY - r.top) / echelle))]; dessiner(); };
+        c.onpointerup = () => { c.onpointermove = null; };
+      });
+
+      // le fond : la couleur la plus courante sur les bords de l'image
+      function masque() {
+        const bord = [];
+        const pas = Math.max(1, Math.round(Math.min(W, H) / 120));
+        for (let x = 0; x < W; x += pas) bord.push((x) * 4, ((H - 1) * W + x) * 4);
+        for (let y = 0; y < H; y += pas) bord.push((y * W) * 4, (y * W + W - 1) * 4);
+        const med = [0, 1, 2].map(c => { const l = bord.map(i => pix[i + c]).sort((a, b) => a - b); return l[l.length >> 1]; });
+        const ecart = (x, y) => { const i = (y * W + x) * 4; return Math.abs(pix[i] - med[0]) + Math.abs(pix[i + 1] - med[1]) + Math.abs(pix[i + 2] - med[2]); };
+        return ecart;
+      }
+      function boiteLivre() { // rectangle qui contient tout ce qui n'est pas le fond
+        const ecart = masque(), seuil = 60, pas = 2;
+        const lignes = new Array(H).fill(0), cols = new Array(W).fill(0);
+        for (let y = 0; y < H; y += pas) for (let x = 0; x < W; x += pas) if (ecart(x, y) > seuil) { lignes[y]++; cols[x]++; }
+        const min = n => Math.max(2, n * 0.01);
+        let y0 = lignes.findIndex(n => n > min(W / pas)), y1 = H - 1 - [...lignes].reverse().findIndex(n => n > min(W / pas));
+        let x0 = cols.findIndex(n => n > min(H / pas)), x1 = W - 1 - [...cols].reverse().findIndex(n => n > min(H / pas));
+        if (y0 < 0 || x0 < 0 || x1 - x0 < W * 0.15 || y1 - y0 < H * 0.15) return null;
+        return { x0, y0, x1, y1, ecart, seuil };
+      }
+      function coinsAuto() { // les 4 coins du livre, même photographié de travers
+        const b = boiteLivre(); if (!b) return null;
+        let tl = null, tr = null, br = null, bl = null, a = Infinity, z = -Infinity, c = -Infinity, d = Infinity;
+        for (let y = b.y0; y <= b.y1; y += 2) for (let x = b.x0; x <= b.x1; x += 2) {
+          if (b.ecart(x, y) <= b.seuil) continue;
+          if (x + y < a) { a = x + y; tl = [x, y]; } if (x + y > z) { z = x + y; br = [x, y]; }
+          if (x - y > c) { c = x - y; tr = [x, y]; } if (x - y < d) { d = x - y; bl = [x, y]; }
+        }
+        return tl && tr && br && bl ? [tl, tr, br, bl] : null;
+      }
+
+      // redressement : chaque point de la couverture droite va chercher son pixel dans le quadrilatère choisi
+      function redresser(cible, w, h) {
+        const [p0, p1, p2, p3] = coins, M = homographie([[0, 0], [w, 0], [w, h], [0, h]], [p0, p1, p2, p3]);
+        const ctx = cible.getContext("2d"), out = ctx.createImageData(w, h), o = out.data;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const z = M[6] * x + M[7] * y + 1, sx = (M[0] * x + M[1] * y + M[2]) / z, sy = (M[3] * x + M[4] * y + M[5]) / z;
+          const x0 = Math.max(0, Math.min(W - 2, Math.floor(sx))), y0 = Math.max(0, Math.min(H - 2, Math.floor(sy))), fx = sx - x0, fy = sy - y0;
+          const i = (y * w + x) * 4, a = (y0 * W + x0) * 4, b = a + 4, c = a + W * 4, d = c + 4;
+          for (let k2 = 0; k2 < 3; k2++) o[i + k2] = (pix[a + k2] * (1 - fx) + pix[b + k2] * fx) * (1 - fy) + (pix[c + k2] * (1 - fx) + pix[d + k2] * fx) * fy;
+          o[i + 3] = 255;
+        }
+        ctx.putImageData(out, 0, 0);
+      }
+      $("couvAuto").onclick = () => { const c = coinsAuto(); if (c) { coins = c; dessiner(); } else say(t("imgAutoFail")); };
+      $("couvFond").onclick = () => { const b = boiteLivre(); if (b) { coins = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]]; dessiner(); } else say(t("imgAutoFail")); };
+      $("couvTout").onclick = () => { coins = [[0, 0], [W, 0], [W, H], [0, H]]; dessiner(); };
+      $("couvRetour").onclick = () => enLigne();
+      $("couvOk").onclick = async () => {
+        $("couvOk").disabled = true; $("couvEtat").textContent = t("fSaving");
+        try {
+          const res = Object.assign(document.createElement("canvas"), { width: 600, height: 900 });
+          redresser(res, 600, 900);
+          await envoyerPhotoTome(v, await new Promise(ok => res.toBlob(ok, "image/jpeg", 0.86)));
+          dlg.close(); say(t("photoDone")); renderFiche(v);
+          if (state.view === "oeuvre" || state.view === "serie") render();
+        } catch (x) { $("couvOk").disabled = false; $("couvEtat").textContent = x?.message ?? String(x); }
+      };
+      dessiner();
+    }
+
+    $("couvClose").onclick = () => dlg.close();
+    dlg.showModal();
+    enLigne();
+  }
+
+  // matrice qui envoie les 4 points « de » sur les 4 points « vers » (résolution d'un système 8×8)
+  function homographie(de, vers) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = de[i], [u, w] = vers[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -w * x, -w * y]); b.push(w);
+    }
+    for (let c = 0; c < 8; c++) {
+      let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+      for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+    }
+    return b.map((x, i) => x / A[i][i]);
   }
 
   async function compresser(file) {
