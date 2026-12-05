@@ -765,7 +765,7 @@
       fSave: "Ajouter", fSaving: "Envoi…", imgTitle: "Image du tome", imgWeb: "Chercher en ligne", imgPhoto: "Ma photo", imgSearching: "Recherche d'images…", imgPick: "Touche l'image qui correspond à ton tome :",
       imgNone: "Aucune image trouvée en ligne pour ce tome. Prends-le en photo !", imgLoadErr: "Impossible de charger cette image, essaie une autre.",
       imgPhotoHint: "Pose le tome sur une surface unie (table, drap) et photographie-le d'au-dessus : le site retire le fond et redresse la couverture.",
-      imgChoose: "Choisir ou prendre une photo", imgEditHint: "Place les 4 points rouges sur les coins de la couverture, ou laisse « Auto » les trouver.",
+      imgChoose: "Choisir ou prendre une photo", imgCamera: "Prendre une photo", imgGallery: "Choisir dans la galerie", imgEditHint: "Place les 4 points rouges sur les coins de la couverture, ou laisse « Auto » les trouver.",
       imgAuto: "Auto (fond + redresser)", imgTrim: "Retirer le fond", imgFull: "Image entière", imgPreview: "Aperçu du résultat", imgBack: "Autres images",
       imgUse: "Utiliser cette image", imgAutoFail: "Pas réussi à séparer le livre du fond : place les coins à la main.", autreTirage: "autre tirage du même tome", photoAdd: "Ajouter une image", photoChange: "Changer mon image", photoDone: "Image ajoutée, merci !", fNeedLogin: "Connecte-toi pour ajouter au catalogue.", fNeedNet: "Il faut du réseau pour ajouter au catalogue.",
       fDone: "Merci ! C'est ajouté au catalogue.", fNeedName: "Donne-lui au moins un nom.", fEanTaken: "Ce code-barres est déjà dans le catalogue.",
@@ -924,7 +924,7 @@
       fSave: "Add", fSaving: "Sending…", imgTitle: "Volume picture", imgWeb: "Search online", imgPhoto: "My photo", imgSearching: "Searching pictures…", imgPick: "Tap the picture matching your volume:",
       imgNone: "No picture found online for this volume. Take a photo of it!", imgLoadErr: "Couldn't load this picture, try another one.",
       imgPhotoHint: "Lay the volume on a plain surface and shoot it from above: the site removes the background and straightens the cover.",
-      imgChoose: "Choose or take a photo", imgEditHint: "Put the 4 red dots on the cover's corners, or let “Auto” find them.",
+      imgChoose: "Choose or take a photo", imgCamera: "Take a photo", imgGallery: "Pick from gallery", imgEditHint: "Put the 4 red dots on the cover's corners, or let “Auto” find them.",
       imgAuto: "Auto (background + straighten)", imgTrim: "Remove background", imgFull: "Whole picture", imgPreview: "Result preview", imgBack: "Other pictures",
       imgUse: "Use this picture", imgAutoFail: "Couldn't tell the book from the background: place the corners by hand.", autreTirage: "other printing of the same volume", photoAdd: "Add a picture", photoChange: "Change my picture", photoDone: "Picture added, thanks!", fNeedLogin: "Log in to add to the catalogue.", fNeedNet: "You need a connection to add to the catalogue.",
       fDone: "Thanks! It's been added to the catalogue.", fNeedName: "Give it at least a name.", fEanTaken: "This barcode is already in the catalogue.",
@@ -3301,7 +3301,7 @@
       body.innerHTML = `${onglets("web")}
         ${images.length ? `<p class="meta" style="margin:8px 0">${t("imgPick")}</p>
           <div class="couv-grille">${images.map((im, i) => `<button data-i="${i}" title="${esc(im.source)}"><img src="${esc(im.url)}" alt="" loading="lazy"
-            onerror="this.parentElement.remove()"><span>${esc(im.source)}</span></button>`).join("")}</div>`
+            onerror="this.parentElement.remove()" onload="if (this.naturalWidth < 60) this.parentElement.remove()"><span>${esc(im.source)}</span></button>`).join("")}</div>`
           : `<p class="empty">${t("imgNone")}</p>`}`;
       lierOnglets();
       body.querySelectorAll(".couv-grille [data-i]").forEach(b => b.onclick = async () => {
@@ -3316,9 +3316,11 @@
 
     function maPhoto() {
       body.innerHTML = `${onglets("photo")}<p class="meta" style="margin:8px 0">${t("imgPhotoHint")}</p>
-        <label class="btn" style="cursor:pointer;display:inline-block">📷 ${t("imgChoose")}<input type="file" accept="image/*" id="couvFichier" hidden></label>`;
+        <div class="couv-outils"><label class="btn" style="cursor:pointer">📸 ${t("imgCamera")}<input type="file" accept="image/*" capture="environment" id="couvCamera" hidden></label>
+          <label class="btn ghost" style="cursor:pointer">🖼️ ${t("imgGallery")}<input type="file" accept="image/*" id="couvFichier" hidden></label></div>`;
       lierOnglets();
-      $("couvFichier").onchange = async e => { const f = e.target.files?.[0]; if (f) editeur(await createImageBitmap(f)); };
+      const lire = async e => { const f = e.target.files?.[0]; if (f) editeur(await createImageBitmap(f, { imageOrientation: "from-image" })); };
+      $("couvCamera").onchange = lire; $("couvFichier").onchange = lire;
     }
 
     function editeur(bmp) {

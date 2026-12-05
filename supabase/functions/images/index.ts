@@ -16,14 +16,19 @@ const HOTES = ["covers.openlibrary.org", "archive.org", "images-na.ssl-images-am
   "images-eu.ssl-images-amazon.com", "books.google.com", "books.googleusercontent.com"];
 const autorise = (u: URL) => u.protocol === "https:" && HOTES.some((h) => u.hostname === h || u.hostname.endsWith("." + h));
 
-// l'image existe-t-elle vraiment (et n'est pas une vignette « pas de couverture » de 1 pixel) ?
-async function existe(url: string): Promise<boolean> {
+// l'image existe-t-elle vraiment ? Renvoie une empreinte (taille + octets du milieu) pour écarter les doublons,
+// ou null pour une vignette vide, un pixel transparent ou l'image « image not available » de Google.
+async function empreinte(url: string): Promise<string | null> {
   try {
     const r = await fetch(url, { headers: { "User-Agent": "IsekazCollection/1.0" } });
-    if (!r.ok) return false;
-    const b = await r.arrayBuffer();
-    return b.byteLength > 2500;
-  } catch { return false; }
+    if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) return null;
+    const b = new Uint8Array(await r.arrayBuffer());
+    if (b.byteLength < 2500) return null;
+    const png = b[0] === 0x89 && b[1] === 0x50;
+    if (png && b.byteLength < 12000 && url.includes("books.google")) return null; // vignette « image not available »
+    const m = b.byteLength >> 1;
+    return `${b.byteLength}:${[...b.slice(m, m + 16)].join(",")}`;
+  } catch { return null; }
 }
 function isbn10(isbn13: string): string | null {
   if (!/^978\d{10}$/.test(isbn13)) return null;
@@ -32,7 +37,7 @@ function isbn10(isbn13: string): string | null {
   const k = (11 - (s % 11)) % 11;
   return c + (k === 10 ? "X" : String(k));
 }
-const grande = (u: string) => u.replace("http://", "https://").replace(/&edge=curl/g, "").replace(/zoom=\d/, "zoom=0");
+const grande = (u: string) => u.replace("http://", "https://").replace(/&edge=curl/g, "");
 
 async function google(q: string): Promise<string[]> {
   const url = new URL("https://www.googleapis.com/books/v1/volumes");
@@ -70,21 +75,22 @@ Deno.serve(async (req) => {
   const isbn = String(body.isbn ?? "").replace(/[^0-9]/g, "");
   const serie = String(body.serie ?? "").trim().slice(0, 120);
   const numero = Number(body.numero) || null;
-  const cand: { url: string; source: string }[] = [];
-  const ajoute = (url: string, source: string) => { if (url && !cand.some((c) => c.url === url)) cand.push({ url, source }); };
-
+  const essais: [string, string][] = [];
   if (/^97[89]\d{10}$/.test(isbn)) {
     const i10 = isbn10(isbn);
-    const essais: [string, string][] = [[`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`, "Open Library"]];
-    if (i10) essais.push([`https://images-na.ssl-images-amazon.com/images/P/${i10}.08.LZZZZZZZ.jpg`, "Amazon"],
-      [`https://images-na.ssl-images-amazon.com/images/P/${i10}.01.LZZZZZZZ.jpg`, "Amazon"]);
-    const ok = await Promise.all(essais.map(([url]) => existe(url)));
-    essais.forEach(([url, src], k) => ok[k] && ajoute(url, src));
-    (await google(`isbn:${isbn}`)).forEach((x) => ajoute(x, "Google Livres"));
+    essais.push([`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`, "Open Library"]);
+    if (i10) essais.push([`https://images-na.ssl-images-amazon.com/images/P/${i10}.01.LZZZZZZZ.jpg`, "Amazon"],
+      [`https://images-na.ssl-images-amazon.com/images/P/${i10}.08.LZZZZZZZ.jpg`, "Amazon"]);
+    (await google(`isbn:${isbn}`)).forEach((x) => essais.push([x, "Google Livres"]));
   }
   if (serie) {
     const q = `intitle:"${serie.replace(/"/g, "")}"${numero ? ` ${numero}` : ""}`;
-    (await google(q)).slice(0, 10).forEach((x) => ajoute(x, "Google Livres"));
+    (await google(q)).slice(0, 10).forEach((x) => essais.push([x, "Google Livres"]));
   }
-  return json({ images: cand.slice(0, 16) });
+  // chaque image est vérifiée : vides, « image not available » et doublons (même fichier à deux adresses) écartés
+  const uniques = essais.filter(([u], i) => essais.findIndex(([v]) => v === u) === i).slice(0, 24);
+  const emps = await Promise.all(uniques.map(([u]) => empreinte(u)));
+  const vus = new Set<string>(), images: { url: string; source: string }[] = [];
+  uniques.forEach(([url, source], i) => { const e = emps[i]; if (e && !vus.has(e)) { vus.add(e); images.push({ url, source }); } });
+  return json({ images: images.slice(0, 16) });
 });
