@@ -209,6 +209,9 @@
   .vol-add { position: absolute; inset: auto 50% 14px auto; transform: translateX(50%); width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--red);
              background: rgba(224,40,60,.15); color: var(--white); font: 700 24px/1 Inter, sans-serif; cursor: pointer; }
   .vol-add:hover { background: var(--red); }
+  .vol-next { border-style: dashed; cursor: pointer; padding: 0; text-align: left; color: var(--text); font: inherit; opacity: .7; }
+  .vol-next:hover { opacity: 1; border-color: var(--red); }
+  .vol-next .cover { color: var(--red); font-size: 56px; }
   .vol-adm { position: absolute; left: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
              background: rgba(10,6,8,.8); color: var(--white); font-size: 15px; cursor: pointer; z-index: 2; }
   .adm-zone { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -801,7 +804,7 @@
       admDoublon: "Une édition avec ce titre, ce nom et cet éditeur existe déjà : utilise plutôt « Fusionner ».", admFait: "C'est modifié.", admSupprFait: "Supprimé.",
       admNormal: "Tome normal", admVariante: "Type", admVarNom: "Nom de la version (ex. Couverture rouge)", admContenu: "Contenu (coffret…)",
       admDeplacer: "Déplacer vers l'édition", admIsbnPris: "Cet ISBN est déjà utilisé par un autre tome.", admTomeTitre: n => `Tome ${n} — admin`,
-      tmTitre: n => `Ajouter le tome ${n}`, tmChercher: "Rechercher en ligne", tmRecherche: "Recherche chez la BnF et Google Livres…",
+      tmSuivant: "Ajouter un tome", tmTitre: n => `Ajouter le tome ${n}`, tmChercher: "Rechercher en ligne", tmRecherche: "Recherche chez la BnF et Google Livres…",
       tmMain: "Ou remplis ce que tu sais (tout est facultatif) :", tmIsbn: "ISBN (code-barres)", tmTitreL: "Titre du tome", tmDate: "Date de parution",
       tmAjouter: n => `Ajouter le tome ${n}`, tmAucun: "Rien trouvé en ligne pour ce tome. Remplis ce que tu sais ci-dessous.",
       tmQuota: "Google Livres ne répond plus pour aujourd'hui. Réessaie demain ou remplis ce que tu sais ci-dessous.",
@@ -972,7 +975,7 @@
       variantes: { collector: "Collector", limitee: "Limited edition", jaquette_alt: "Alternate cover", premier_tirage: "First-print exclusive",
         jaquette_coffret_dvd: "DVD box set cover", coffret: "Box set", starter: "Starter pack", bundle: "Bundle", autre: "Other printing" },
       specials: "Special editions", nSpecials: n => `✦ ${n} special edition${n > 1 ? "s" : ""}`,
-      tmTitre: n => `Add volume ${n}`, tmChercher: "Search online", tmRecherche: "Searching the BnF and Google Books…",
+      tmSuivant: "Add a volume", tmTitre: n => `Add volume ${n}`, tmChercher: "Search online", tmRecherche: "Searching the BnF and Google Books…",
       tmMain: "Or fill in what you know (all optional):", tmIsbn: "ISBN (barcode)", tmTitreL: "Volume title", tmDate: "Release date",
       tmAjouter: n => `Add volume ${n}`, tmAucun: "Nothing found online for this volume. Fill in what you know below.",
       tmQuota: "Google Books isn't answering any more today. Try tomorrow or fill in what you know below.",
@@ -2071,7 +2074,9 @@
         ${state.user ? `<div class="meta" style="color:var(--sakura)">${t("youHave", owned, max)}</div>` : ""}
         ${boutonsEdition(s, normaux)}
       </div>${state.user && normaux.length ? `<button class="btn ghost" id="allBtn">${t("haveAll")}</button>` : ""}</div>
-      <div class="vols">${Array.from({ length: max }, (_, i) => volCell(byNum[i + 1], i + 1, nSpe[i + 1] || 0)).join("")}</div>
+      <div class="vols">${Array.from({ length: max }, (_, i) => volCell(byNum[i + 1], i + 1, nSpe[i + 1] || 0)).join("")}
+        <button class="vol vol-next" data-add="${max + 1}" title="${esc(t("tmTitre", max + 1))}"><div class="cover">＋</div>
+          <div class="info">${t("tmSuivant")}<br><span class="isbn">${t("tome")} ${max + 1}</span></div></button></div>
       <h3 class="section-title" id="specials" style="margin-top:30px">✦ ${t("specials")}${speciales.length ? ` <small class="meta" style="font-family:Inter;font-size:14px">${speciales.length}</small>` : ""}</h3>
       ${speciales.length ? `<div class="vols">${speciales.map(v => volCell(v, v.numero)).join("")}</div>` : ""}
       <p style="margin-top:14px"><button class="btn ghost" id="addSpecialBtn">${t("addSpecial")}</button></p>`;
