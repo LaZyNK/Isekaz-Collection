@@ -436,6 +436,30 @@ Deno.serve(async (req) => {
     return json({ serie: se.id, trouves: tomes.length, completes, ajoutsBnf, appels: pages.length });
   }
 
+  // Un tome manquant d'une série : ISBN possibles (BnF + Google), que le membre choisit lui-même. Rien n'est enregistré ici.
+  const tomeQ = body.tome;
+  if (tomeQ && Number(tomeQ.serie) && Number(tomeQ.numero)) {
+    const n = Number(tomeQ.numero);
+    const { data: se } = await db.from("series").select("id, titre, edition, editeur, langue").eq("id", Number(tomeQ.serie)).maybeSingle();
+    if (!se) return json({ error: "série inconnue" }, 404);
+    const titre = se.titre.replace(/"/g, "");
+    const lots = await Promise.all([
+      se.langue === "fr" ? bnf(se.titre).catch(() => []) : Promise.resolve([] as Tome[]),
+      google(`intitle:"${titre}" ${n}`, 0).catch(() => []),
+      se.editeur && se.editeur !== INCONNU ? google(`intitle:"${titre}" inpublisher:"${se.editeur.replace(/"/g, "")}"`, 0).catch(() => []) : Promise.resolve([] as Tome[]),
+    ]);
+    const proche = (a: string, b: string) => { const x = normT(a), y = normT(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
+    const vus = new Set<string>();
+    const cands = lots.flat().filter((t) => t.numero === n && t.isbn13 && proche(t.titre, se.titre) && !vus.has(t.isbn13) && vus.add(t.isbn13));
+    const isbns = cands.map((t) => t.isbn13);
+    const { data: connus } = isbns.length ? await db.from("volumes").select("isbn13, isbn_alt, serie_id, numero").or(`isbn13.in.(${isbns.join(",")}),isbn_alt.ov.{${isbns.join(",")}}`) : { data: [] };
+    const ou = (i: string) => (connus ?? []).find((v: any) => v.isbn13 === i || (v.isbn_alt ?? []).includes(i));
+    const score = (t: Tome) => (normT(t.edition ?? "") === normT(se.edition ?? "") ? 2 : 0) + (proche(t.editeur ?? "", se.editeur ?? "") ? 1 : 0);
+    cands.sort((a, b) => score(b) - score(a));
+    return json({ candidats: cands.slice(0, 12).map((t) => ({ isbn13: t.isbn13, titre: t.titre, edition: t.edition, editeur: t.editeur,
+      date: t.date, couverture: t.couverture, memeEdition: score(t) === 3, deja: ou(t.isbn13) ? { serie: ou(t.isbn13).serie_id, numero: ou(t.isbn13).numero } : null })), quota });
+  }
+
   const isbn = String(body.isbn ?? "").replace(/[^0-9Xx]/g, "");
   if (isbn) {
     if (!/^97[89]\d{10}$/.test(isbn)) return json({ error: "ISBN-13 invalide" }, 400);

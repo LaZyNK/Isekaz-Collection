@@ -208,3 +208,8 @@ alter table public.volumes add column if not exists isbn_alt text[] not null def
 --   un membre ajoute au catalogue les tomes de SA collection inconnus, avec les infos de son fichier (favori Mangacollec)
 -- (migrations « creer_tomes_import_sans_isbn », « creer_tomes_import_titre_court ») : éditions sans ISBN (jaquettes alternatives) retrouvées
 --   par série + numéro + nom d'édition ; titre court (« Tsugai : Daemons… » → « Tsugai ») si le titre complet est inconnu
+
+-- Magazines de kiosque (sans ISBN) : code presse « L 8980 » et codes-barres reliés par les membres
+alter table public.series add column if not exists codes_presse text[];
+create index if not exists series_codes_presse_idx on public.series using gin (codes_presse);
+-- lier_code_presse(serie, code) : membres connectés, seulement sur une série qui a déjà un code presse (30 codes max)

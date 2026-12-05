@@ -205,7 +205,19 @@
          transition: border-color .15s, box-shadow .15s; }
   .vol.owned { border-color: var(--red); box-shadow: 0 8px 24px -12px rgba(224,40,60,.7); }
   .vol.wished { border-color: var(--sakura); }
-  .vol.missing { opacity: .4; border-style: dashed; }
+  .vol.missing { opacity: .55; border-style: dashed; }
+  .vol-add { position: absolute; inset: auto 50% 14px auto; transform: translateX(50%); width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--red);
+             background: rgba(224,40,60,.15); color: var(--white); font: 700 24px/1 Inter, sans-serif; cursor: pointer; }
+  .vol-add:hover { background: var(--red); }
+  .vol.missing:hover { opacity: .9; }
+  .presse-liste { display: flex; flex-direction: column; gap: 8px; }
+  .presse-v { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .presse-v.owned { border-color: var(--red); } .presse-v.deja { opacity: .6; }
+  .pv-img { width: 46px; aspect-ratio: 2/3; flex: none; border-radius: 4px; overflow: hidden; background: #1a1215; display: grid; place-items: center;
+            font-family: "Bebas Neue", sans-serif; color: #4a3337; font-size: 20px; }
+  .pv-img img { width: 100%; height: 100%; object-fit: cover; }
+  .pv-txt { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .presse-v .btn { flex: none; padding: 8px 12px; }
   .cover { aspect-ratio: 2/3; background: repeating-linear-gradient(135deg, #1a1215 0 10px, #170f12 10px 20px); display: grid; place-items: center;
            position: relative; font-family: "Bebas Neue", sans-serif; font-size: 46px; color: #4a3337; }
   .cover img { width: 100%; height: 100%; object-fit: cover; }
@@ -763,6 +775,14 @@
       variantes: { collector: "Collector", limitee: "Édition limitée", jaquette_alt: "Jaquette alternative", premier_tirage: "Exclusivité premier tirage",
         jaquette_coffret_dvd: "Jaquette de coffret DVD", coffret: "Coffret", starter: "Starter pack", bundle: "Bundle", autre: "Autre tirage" },
       specials: "Éditions spéciales", nSpecials: n => `✦ ${n} édition${n > 1 ? "s" : ""} spéciale${n > 1 ? "s" : ""}`,
+      tmTitre: n => `Ajouter le tome ${n}`, tmChercher: "Rechercher en ligne", tmRecherche: "Recherche chez la BnF et Google Livres…",
+      tmMain: "Ou remplis ce que tu sais (tout est facultatif) :", tmIsbn: "ISBN (code-barres)", tmTitreL: "Titre du tome", tmDate: "Date de parution",
+      tmAjouter: n => `Ajouter le tome ${n}`, tmAucun: "Rien trouvé en ligne pour ce tome. Remplis ce que tu sais ci-dessous.",
+      tmQuota: "Google Livres ne répond plus pour aujourd'hui. Réessaie demain ou remplis ce que tu sais ci-dessous.",
+      tmChoisis: "Choisis le bon tome, ses infos seront reprises :", tmMeme: "même édition", tmPrendre: "Choisir",
+      tmDeja: n => `Déjà au catalogue (tome ${n} d'une autre édition)`, tmDejaIci: n => `Cet ISBN est déjà le tome ${n} de cette série.`,
+      presseNum: "Numéro du magazine", presseChoix: "Quelle version as-tu ?", presseOrig: "Première édition", presseRien: "Ce numéro n'est pas encore au catalogue.",
+      presseScan: "Code presse reconnu. Indique le numéro imprimé à côté du code-barres (ex. L 8980-<b>48</b>).", presseAjoute: "Ajouté à ta collection !",
       addSpecial: "＋ Ajouter une édition spéciale", addProduct: "Ajouter ce produit au catalogue",
       unknownProduct: code => `Ce code (${code}) n'est pas encore dans le catalogue.`, unknownHint: "Ajoute-le avec une photo : il sera disponible pour tous les membres.",
       fVol: "Tome n°", fKind: "Type d'édition", fType: "Type de produit", fName: "Nom", fNamePh: "ex. Jaquette exclusive Fnac, Coffret tomes 1 à 3…",
@@ -926,6 +946,14 @@
       variantes: { collector: "Collector", limitee: "Limited edition", jaquette_alt: "Alternate cover", premier_tirage: "First-print exclusive",
         jaquette_coffret_dvd: "DVD box set cover", coffret: "Box set", starter: "Starter pack", bundle: "Bundle", autre: "Other printing" },
       specials: "Special editions", nSpecials: n => `✦ ${n} special edition${n > 1 ? "s" : ""}`,
+      tmTitre: n => `Add volume ${n}`, tmChercher: "Search online", tmRecherche: "Searching the BnF and Google Books…",
+      tmMain: "Or fill in what you know (all optional):", tmIsbn: "ISBN (barcode)", tmTitreL: "Volume title", tmDate: "Release date",
+      tmAjouter: n => `Add volume ${n}`, tmAucun: "Nothing found online for this volume. Fill in what you know below.",
+      tmQuota: "Google Books isn't answering any more today. Try tomorrow or fill in what you know below.",
+      tmChoisis: "Pick the right volume, its details will be used:", tmMeme: "same edition", tmPrendre: "Pick",
+      tmDeja: n => `Already in the catalogue (volume ${n} of another edition)`, tmDejaIci: n => `This ISBN is already volume ${n} of this series.`,
+      presseNum: "Issue number", presseChoix: "Which version do you have?", presseOrig: "First edition", presseRien: "This issue isn't in the catalogue yet.",
+      presseScan: "Press code recognised. Enter the number printed next to the barcode (e.g. L 8980-<b>48</b>).", presseAjoute: "Added to your collection!",
       addSpecial: "＋ Add a special edition", addProduct: "Add this product to the catalogue",
       unknownProduct: code => `This code (${code}) isn't in the catalogue yet.`, unknownHint: "Add it with a photo: it'll be available to every member.",
       fVol: "Volume no.", fKind: "Edition type", fType: "Product type", fName: "Name", fNamePh: "e.g. Store-exclusive cover, Box set vol. 1–3…",
@@ -1930,7 +1958,7 @@
   }
 
   function volCell(v, num, nSpe = 0) {
-    if (!v) return `<div class="vol missing"><div class="cover">${num}</div><div class="info">${t("tome")} ${num}<br><span class="isbn">${t("missingIsbn")}</span></div></div>`;
+    if (!v) return `<div class="vol missing"><div class="cover">${num}<button class="vol-add" data-add="${num}" title="${esc(t("tmTitre", num))}" aria-label="${esc(t("tmTitre", num))}">＋</button></div><div class="info">${t("tome")} ${num}<br><span class="isbn">${t("missingIsbn")}</span></div></div>`;
     const e = state.coll.get(v.id) ?? { quantite: 0, souhait: false };
     const badge = e.quantite > 1 ? `<span class="badge dbl">${t("doubles", e.quantite - 1)}</span>`
       : e.quantite === 1 ? `<span class="badge">✓</span>` : "";
@@ -2001,6 +2029,7 @@
       if (error) return say(t("error") + error.message);
       rows.forEach(r => state.coll.set(r.volume_id, r)); renderAccount(); render();
     };
+    app.querySelectorAll("[data-add]").forEach(b => b.onclick = () => ouvrirTomeManquant(s, +b.dataset.add));
     bindVols(); bindBoutonsEdition(state.vols, [s]);
     setNav();
     if (first) window.scrollTo({ top: 0 });
@@ -3007,6 +3036,8 @@
     const x = q.value.trim();
     if (x.length < 3) return say(t("min3"));
     say("");
+    const cp = lireCodePresse(x);
+    if (cp && seriesPresse(cp.code).length) { q.value = ""; renderCatalogue(); return ouvrirPresse(seriesPresse(cp.code), cp.numero); }
     if (x.replace(/[^0-9]/g, "").length !== 13) {
       const local = state.series.filter(s => `${s.titre} ${s.edition ?? ""}`.toLowerCase().includes(x.toLowerCase()));
       if (local.length) say(t("alreadyLocal", local.length));
@@ -3114,13 +3145,149 @@
 
   async function found(raw) {
     if (scan.busy) return true;
+    const cp = lireCodePresse(raw); // « L 8980-48 » tapé à la main
+    if (cp && seriesPresse(cp.code).length) {
+      scan.busy = true; stopScanner(); $("scanner").close();
+      ouvrirPresse(seriesPresse(cp.code), cp.numero); return true;
+    }
     const isbn = eanValide(raw);
     if (!isbn) { $("scanStatus").textContent = t("badIsbn"); return false; }
     scan.busy = true;
     navigator.vibrate?.(60);
     stopScanner(); $("scanner").close();
+    const presse = !estLivre(isbn) ? seriesPresse(isbn) : [];
+    if (presse.length) { ouvrirPresse(presse, null, isbn); return true; }
     openFiche(isbn);
     return true;
+  }
+
+  // ---------- Magazines de kiosque (sans ISBN) : code presse « L 8980-48 » ----------
+  function lireCodePresse(txt) {
+    const m = String(txt).trim().match(/^L?\s*(\d{4,5})\s*[-–—\s]\s*(\d{1,3})(?:\s*[-–—].*)?$/i);
+    return m && /^\s*L|[-–—]/i.test(txt) ? { code: m[1], numero: +m[2] } : null;
+  }
+  // séries kiosque reconnues par leur code L, ou par un code-barres déjà relié par un membre
+  function seriesPresse(code) {
+    const avec = state.series.filter(s => s.codes_presse?.length);
+    const exact = avec.filter(s => s.codes_presse.includes(code));
+    if (exact.length || code.length < 8) return exact;
+    return avec.filter(s => s.codes_presse.some(c => c.length <= 5 && code.includes(c)));
+  }
+  async function ouvrirPresse(series, numero, ean = null) {
+    const s = series[0];
+    const { data } = await db.from("volumes").select("*").eq("serie_id", s.id).order("numero").order("id");
+    const vols = (data ?? (await local.get(`vols:${s.id}`)) ?? []).map(v => ({ ...v, serie_type: s.type }));
+    if (data) await rememberVols(s.id, data);
+    const max = Math.max(s.nb_tomes ?? 0, ...vols.map(v => v.numero), 1);
+    let lie = false;
+    const dessiner = n => {
+      const ici = vols.filter(v => v.numero === n);
+      $("ajoutTitre").textContent = `${s.titre} — ${s.edition ?? ""}`;
+      $("ajoutForm").innerHTML = `
+        ${ean ? `<p class="meta" style="margin:0">${t("presseScan")}</p>` : ""}
+        <label>${t("presseNum")}<input name="num" type="number" min="1" max="${max}" value="${n ?? ""}" inputmode="numeric" placeholder="1 – ${max}"></label>
+        ${n ? (ici.length ? `<p class="meta" style="margin:0">${t("presseChoix")}</p><div class="presse-liste">${ici.map(v => {
+          const q = state.coll.get(v.id)?.quantite ?? 0;
+          return `<div class="presse-v ${q ? "owned" : ""}"><div class="pv-img">${imgCouv(v, "S") || `<span>${v.numero}</span>`}</div>
+            <div class="pv-txt"><b>${esc(v.variante_nom ?? t("presseOrig"))}</b>${v.titre ? `<br><span class="meta">${esc(v.titre)}</span>` : ""}
+            ${v.date_parution ? `<br><span class="meta">${esc(fmtDate(v.date_parution))}</span>` : ""}</div>
+            <button type="button" class="btn ${q ? "ghost" : ""}" data-pv="${v.id}">${q ? `✓ ×${q}` : t("own")}</button></div>`; }).join("")}</div>`
+          : `<p class="meta">${t("presseRien")}</p>`) : ""}
+        <button type="button" class="btn ghost" id="presseSerie">${t("seeSerie")}</button>`;
+      const f = $("ajoutForm");
+      f.onsubmit = e => e.preventDefault();
+      f.num.oninput = () => { const v = +f.num.value; if (v >= 1 && v <= max) { dessiner(v); const i = $("ajoutForm").num; i.focus(); i.setSelectionRange?.(9, 9); } };
+      $("presseSerie").onclick = () => { $("ajout").close(); openSerie(s.id); };
+      f.querySelectorAll("[data-pv]").forEach(b => b.onclick = async () => {
+        if (!state.user) { $("ajout").close(); openAuth("login"); return; }
+        const id = +b.dataset.pv;
+        await setEntry(id, { quantite: (state.coll.get(id)?.quantite ?? 0) + 1 });
+        if (ean && !lie && !s.codes_presse.includes(ean)) { lie = true; db.rpc("lier_code_presse", { serie: s.id, code: ean }).then(() => s.codes_presse.push(ean)); }
+        say(t("presseAjoute")); dessiner(n);
+      });
+    };
+    dessiner(numero && numero <= max ? numero : null);
+    $("ajout").showModal();
+    if (!numero) setTimeout(() => $("ajoutForm").num?.focus(), 50);
+  }
+
+  // ---------- Tome manquant d'une série : recherche en ligne ou infos à la main ----------
+  function ouvrirTomeManquant(s, n) {
+    if (!state.user) { openAuth("login"); say(t("fNeedLogin")); return; }
+    if (isOffline()) { say(t("fNeedNet")); return; }
+    $("ajoutTitre").textContent = t("tmTitre", n);
+    $("ajoutForm").innerHTML = `
+      <p class="meta" style="margin:0">${esc(s.titre)}${s.edition ? ` · ${esc(s.edition)}` : ""}${s.editeur ? ` · ${esc(s.editeur)}` : ""}</p>
+      <button type="button" class="btn" id="tmChercher">🔎 ${t("tmChercher")}</button>
+      <div id="tmRes"></div>
+      <p class="meta" style="margin:6px 0 0">${t("tmMain")}</p>
+      <label>${t("tmIsbn")}<input name="isbn" inputmode="numeric" maxlength="17" placeholder="978…"></label>
+      <label>${t("tmTitreL")}<input name="titre" maxlength="200"></label>
+      <label>${t("tmDate")}<input name="date" type="date"></label>
+      <label>${t("fPhoto")}<input name="photo" type="file" accept="image/*" capture="environment"></label>
+      <img class="photo-prev" id="photoPrev" alt="">
+      <input type="hidden" name="couv">
+      <p class="err" id="ajoutErr"></p>
+      <button class="btn" type="submit" id="ajoutOk">${t("tmAjouter", n)}</button>`;
+    const f = $("ajoutForm");
+    f.photo.onchange = () => { const file = f.photo.files[0], pv = $("photoPrev");
+      if (file) { pv.src = URL.createObjectURL(file); pv.style.display = "block"; } else pv.style.display = "none"; };
+    $("tmChercher").onclick = async () => {
+      const zone = $("tmRes"), b = $("tmChercher");
+      b.disabled = true; zone.innerHTML = `<p class="meta">${t("tmRecherche")}</p>`;
+      try {
+        const r = await fetch(`${URL_SB}/functions/v1/recherche`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tome: { serie: s.id, numero: n } }) });
+        const { candidats = [], quota } = await r.json();
+        if (!candidats.length) { zone.innerHTML = `<p class="meta">${t(quota ? "tmQuota" : "tmAucun")}</p>`; return; }
+        zone.innerHTML = `<p class="meta" style="margin:0 0 6px">${t("tmChoisis")}</p><div class="presse-liste">${candidats.map((c, i) => `
+          <div class="presse-v ${c.deja ? "deja" : ""}"><div class="pv-img">${c.couverture ? `<img src="${esc(c.couverture)}" alt="" loading="lazy">` : `<span>${n}</span>`}</div>
+            <div class="pv-txt"><b>${esc(c.titre)}</b>${c.edition ? ` · ${esc(c.edition)}` : ""}<br><span class="meta">${esc([c.editeur, c.date].filter(Boolean).join(" · "))}</span>
+              <br><span class="isbn">${esc(c.isbn13)}</span>${c.memeEdition ? ` <span class="soon" style="margin:0">${t("tmMeme")}</span>` : ""}
+              ${c.deja ? `<br><span class="meta" style="color:var(--sakura)">${t("tmDeja", c.deja.numero)}</span>` : ""}</div>
+            ${c.deja ? "" : `<button type="button" class="btn ghost" data-c="${i}">${t("tmPrendre")}</button>`}</div>`).join("")}</div>`;
+        zone.querySelectorAll("[data-c]").forEach(bt => bt.onclick = () => {
+          const c = candidats[+bt.dataset.c];
+          f.isbn.value = c.isbn13; f.titre.value = c.titre ?? ""; f.couv.value = c.couverture ?? "";
+          if (/^\d{4}-\d{2}-\d{2}$/.test(c.date ?? "")) f.date.value = c.date;
+          zone.querySelectorAll(".presse-v").forEach(x => x.classList.remove("owned")); bt.closest(".presse-v").classList.add("owned");
+          $("ajoutOk").scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      } catch { zone.innerHTML = `<p class="meta">${t("tmAucun")}</p>`; }
+      finally { b.disabled = false; }
+    };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = $("ajoutErr"), ok = $("ajoutOk");
+      err.textContent = "";
+      let isbn = null;
+      if (f.isbn.value.trim()) {
+        isbn = eanValide(f.isbn.value);
+        if (!isbn) { err.textContent = t("badIsbn"); return; }
+        const { data: deja } = await db.from("volumes").select("id, numero, serie_id").or(`isbn13.eq.${isbn},isbn_alt.cs.{${isbn}}`).limit(1);
+        if (deja?.length) { err.textContent = deja[0].serie_id === s.id ? t("tmDejaIci", deja[0].numero) : t("fEanTaken"); return; }
+      }
+      ok.disabled = true; ok.textContent = t("fSaving");
+      try {
+        let photo_url = null;
+        const file = f.photo.files[0];
+        if (file) {
+          const blob = await compresser(file);
+          const chemin = `${state.user.id}/tome-${s.id}-${n}-${Date.now()}.jpg`;
+          const { error } = await db.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" });
+          if (error) throw error;
+          photo_url = db.storage.from("photos").getPublicUrl(chemin).data.publicUrl;
+        }
+        const couv = /^https:\/\//.test(f.couv.value) ? f.couv.value : null;
+        const { error } = await db.from("volumes").insert({ serie_id: s.id, numero: n, isbn13: isbn, titre: f.titre.value.trim() || null,
+          date_parution: f.date.value || null, couverture_url: couv, photo_url, ajoute_par: state.user.id });
+        if (error) throw error;
+        $("ajout").close(); say(t("fDone"));
+        openSerie(s.id);
+      } catch (x) { err.textContent = t("error") + (x.message ?? x); }
+      finally { ok.disabled = false; ok.textContent = t("tmAjouter", n); }
+    };
+    $("ajout").showModal();
   }
 
   // ---------- Fiche produit ----------
