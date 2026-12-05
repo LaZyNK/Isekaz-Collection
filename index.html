@@ -3466,8 +3466,10 @@
       const res = await r.json();
       if (res.volume) {
         const { series: s, ...vol } = res.volume;
-        const cached = (await local.get(`vols:${vol.serie_id}`)) ?? [];
-        await rememberVols(vol.serie_id, [...cached.filter(x => x.id !== vol.id), vol].sort((a, b) => a.numero - b.numero));
+        // on garde la série entière en mémoire (jamais seulement le tome scanné : l'œuvre s'afficherait avec des tomes en moins)
+        const { data: tous } = await db.from("volumes").select("*").eq("serie_id", vol.serie_id).order("numero");
+        if (tous) await rememberVols(vol.serie_id, tous);
+        else { mem.delete(+vol.serie_id); const idx = (await local.get("isbnIndex")) ?? {}; idx[isbn] = +vol.serie_id; await local.set("isbnIndex", idx); }
         if (!state.series.some(x => x.id === s.id)) await loadSeries();
         return res.volume;
       }
