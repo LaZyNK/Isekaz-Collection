@@ -465,6 +465,12 @@
   .couv-grille button { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); position: relative; aspect-ratio: 2/3; }
   .couv-grille button:hover { border-color: var(--red); box-shadow: var(--glow); }
   .couv-grille button.charge { opacity: .5; }
+  .couv-grille button.off img { opacity: .35; filter: grayscale(1); }
+  .couv-grille button.vide { display: grid; place-items: center; cursor: default; }
+  .couv-grille .num { position: absolute; top: 4px; left: 4px; background: rgba(10,6,7,.8); color: var(--white); font-size: 12px; padding: 1px 6px; border-radius: 6px; }
+  .couv-grille .ok { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: var(--white);
+    font-style: normal; font-size: 12px; display: grid; place-items: center; }
+  .couv-grille button.off .ok { background: rgba(10,6,7,.7); }
   .couv-grille img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .couv-grille span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; background: rgba(10,6,7,.75); color: var(--muted); padding: 2px 4px; }
   .couv-edit { position: relative; width: 100%; max-width: 420px; margin: 0 auto; touch-action: none; }
@@ -762,7 +768,11 @@
       fVol: "Tome n°", fKind: "Type d'édition", fType: "Type de produit", fName: "Nom", fNamePh: "ex. Jaquette exclusive Fnac, Coffret tomes 1 à 3…",
       fProdPh: "ex. Funko Pop Luffy Gear 5", fFranchise: "Série / licence (facultatif)", fBrand: "Éditeur / marque (facultatif)",
       fContent: "Contenu (facultatif)", fContentPh: "ex. Tomes 1 à 3 + poster", fEan: "Code-barres / ISBN (facultatif)", fPhoto: "Photo",
-      fSave: "Ajouter", fSaving: "Envoi…", imgTitle: "Image du tome", imgWeb: "Chercher en ligne", imgPhoto: "Ma photo", imgSearching: "Recherche d'images…", imgPick: "Touche l'image qui correspond à ton tome :",
+      fSave: "Ajouter", fSaving: "Envoi…", imgSerieBtn: n => `Images manquantes (${n})`, imgSerieCherche: (a, n) => `Recherche des images… ${a} / ${n}`,
+      imgSerieHint: (a, n) => `Une image trouvée pour ${a} tome${a > 1 ? "s" : ""} sur ${n}. Vérifie qu'elles correspondent bien :`,
+      imgSerieAide: "Toucher : cocher / décocher. Appui long : voir l'image suivante proposée pour ce tome.", imgSerieAucune: "rien trouvé",
+      imgSerieGo: n => `✓ Utiliser les ${n} images cochées`, imgSerieEnvoi: (a, n) => `Envoi ${a} / ${n}…`,
+      imgSerieFini: n => `${n} image${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}, merci !`, imgSerieErr: n => `${n} en échec`, imgTitle: "Image du tome", imgWeb: "Chercher en ligne", imgPhoto: "Ma photo", imgSearching: "Recherche d'images…", imgPick: "Touche l'image qui correspond à ton tome :",
       imgNone: "Aucune image trouvée en ligne pour ce tome. Prends-le en photo !", imgLoadErr: "Impossible de charger cette image, essaie une autre.",
       imgPhotoHint: "Pose le tome sur une surface unie (table, drap) et photographie-le d'au-dessus : le site retire le fond et redresse la couverture.",
       imgChoose: "Choisir ou prendre une photo", imgCamera: "Prendre une photo", imgGallery: "Choisir dans la galerie", imgEditHint: "Place les 4 points rouges sur les coins de la couverture, ou laisse « Auto » les trouver.",
@@ -921,7 +931,11 @@
       fVol: "Volume no.", fKind: "Edition type", fType: "Product type", fName: "Name", fNamePh: "e.g. Store-exclusive cover, Box set vol. 1–3…",
       fProdPh: "e.g. Funko Pop Luffy Gear 5", fFranchise: "Series / franchise (optional)", fBrand: "Publisher / brand (optional)",
       fContent: "Contents (optional)", fContentPh: "e.g. Vol. 1–3 + poster", fEan: "Barcode / ISBN (optional)", fPhoto: "Photo",
-      fSave: "Add", fSaving: "Sending…", imgTitle: "Volume picture", imgWeb: "Search online", imgPhoto: "My photo", imgSearching: "Searching pictures…", imgPick: "Tap the picture matching your volume:",
+      fSave: "Add", fSaving: "Sending…", imgSerieBtn: n => `Missing pictures (${n})`, imgSerieCherche: (a, n) => `Searching pictures… ${a} / ${n}`,
+      imgSerieHint: (a, n) => `A picture was found for ${a} of ${n} volumes. Check they match:`,
+      imgSerieAide: "Tap: tick / untick. Long press: see the next picture suggested for this volume.", imgSerieAucune: "nothing found",
+      imgSerieGo: n => `✓ Use the ${n} ticked pictures`, imgSerieEnvoi: (a, n) => `Sending ${a} / ${n}…`,
+      imgSerieFini: n => `${n} picture${n > 1 ? "s" : ""} added, thanks!`, imgSerieErr: n => `${n} failed`, imgTitle: "Volume picture", imgWeb: "Search online", imgPhoto: "My photo", imgSearching: "Searching pictures…", imgPick: "Tap the picture matching your volume:",
       imgNone: "No picture found online for this volume. Take a photo of it!", imgLoadErr: "Couldn't load this picture, try another one.",
       imgPhotoHint: "Lay the volume on a plain surface and shoot it from above: the site removes the background and straightens the cover.",
       imgChoose: "Choose or take a photo", imgCamera: "Take a photo", imgGallery: "Pick from gallery", imgEditHint: "Put the 4 red dots on the cover's corners, or let “Auto” find them.",
@@ -1053,11 +1067,17 @@
     }
     await local.set(`suivisQ:${state.user.id}`, qs);
   }
+  const sansImage = v => !v.photo_url && !v.couverture_url && v.isbn13;
   const boutonsEdition = (s, normaux) => state.user ? `<div class="ed-actions">
       ${normaux.length ? `<button data-pointer="${s.id}">${t("pointer")}</button>` : ""}
+      ${normaux.filter(sansImage).length ? `<button data-images="${s.id}">🖼️ ${t("imgSerieBtn", normaux.filter(sansImage).length)}</button>` : ""}
       ${etatEdition(s, Math.max(0, ...normaux.map(v => v.numero))) !== "fini" ? `<button data-suivre="${s.id}" class="${state.suivis.has(s.id) ? "on" : ""}" aria-pressed="${state.suivis.has(s.id)}">${state.suivis.has(s.id) ? t("following") : t("follow")}</button>` : ""}</div>` : "";
   function bindBoutonsEdition(vols, series) {
     app.querySelectorAll("[data-suivre]").forEach(b => b.onclick = () => basculerSuivi(+b.dataset.suivre));
+    app.querySelectorAll("[data-images]").forEach(b => b.onclick = () => {
+      const sid = +b.dataset.images, se = series.find(x => x.id === sid);
+      ouvrirImagesSerie(se, (vols ?? []).filter(v => v.serie_id === sid && sansImage(v)).sort((a, c) => a.numero - c.numero || (a.variante ? 1 : -1)));
+    });
     app.querySelectorAll("[data-pointer]").forEach(b => b.onclick = () => {
       const sid = +b.dataset.pointer, se = series.find(x => x.id === sid);
       ouvrirPointer(se, (vols ?? []).filter(v => v.serie_id === sid && !v.variante).sort((a, c) => a.numero - c.numero));
@@ -3272,7 +3292,7 @@
 
   // ===== Image d'un tome : recherche en ligne ou photo, puis fond retiré et couverture redressée =====
   // Les 4 coins de la couverture peuvent être placés à la main ; « Auto » les trouve en séparant le livre du fond.
-  async function envoyerPhotoTome(v, blob) {
+  async function envoyerPhotoTome(v, blob, rafraichir = true) {
     const chemin = `${state.user.id}/tome-${v.id}-${Date.now()}.jpg`;
     const up = await db.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" });
     if (up.error) throw up.error;
@@ -3280,6 +3300,7 @@
     const { error } = await db.rpc("ajouter_photo_tome", { p_volume: v.id, p_url: url });
     if (error) throw error;
     v.photo_url = url;
+    if (!rafraichir) return;
     const { data: vols } = await db.from("volumes").select("*").eq("serie_id", v.serie_id).order("numero");
     if (vols) await rememberVols(v.serie_id, vols);
   }
@@ -3419,6 +3440,7 @@
     }
 
     $("couvClose").onclick = () => dlg.close();
+    dlg.querySelector(".sheet-head h3").textContent = t("imgTitle");
     dlg.showModal();
     enLigne();
   }
@@ -3437,6 +3459,95 @@
       for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
     }
     return b.map((x, i) => x / A[i][i]);
+  }
+
+  // ===== Images manquantes de toute une édition, d'un coup : une image proposée par tome, on décoche ce qui ne va pas =====
+  function rognerCouverture(bmp) {
+    const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+    const W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
+    const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
+    const cx = c.getContext("2d", { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, W, H);
+    const p = cx.getImageData(0, 0, W, H).data, bord = [];
+    for (let x = 0; x < W; x += 3) bord.push(x * 4, ((H - 1) * W + x) * 4);
+    for (let y = 0; y < H; y += 3) bord.push(y * W * 4, (y * W + W - 1) * 4);
+    const med = [0, 1, 2].map(i => { const l = bord.map(j => p[j + i]).sort((a, b) => a - b); return l[l.length >> 1]; });
+    const fond = (x, y) => { const i = (y * W + x) * 4; return Math.abs(p[i] - med[0]) + Math.abs(p[i + 1] - med[1]) + Math.abs(p[i + 2] - med[2]) < 40; };
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (!fond(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 - x0 < W * 0.5 || y1 - y0 < H * 0.5) { x0 = 0; y0 = 0; x1 = W; y1 = H; } // rien de net à retirer
+    // au format d'un tome (2:3), centré, sans déformer
+    let w = x1 - x0, h = y1 - y0;
+    if (w / h > 2 / 3) { const nw = h * 2 / 3; x0 += (w - nw) / 2; w = nw; } else { const nh = w * 3 / 2; y0 += (h - nh) / 2; h = nh; }
+    const out = Object.assign(document.createElement("canvas"), { width: 600, height: 900 });
+    out.getContext("2d").drawImage(c, x0, y0, w, h, 0, 0, 600, 900);
+    return new Promise(ok => out.toBlob(ok, "image/jpeg", 0.86));
+  }
+
+  async function ouvrirImagesSerie(se, vols) {
+    if (!state.user) { openAuth("login"); return; }
+    const dlg = $("couvImg"), body = $("couvBody"), titre = dlg.querySelector(".sheet-head h3");
+    titre.textContent = `${se.titre}${se.edition ? " — " + se.edition : ""}`;
+    dlg.showModal();
+    $("couvClose").onclick = () => { dlg.close(); titre.textContent = t("imgTitle"); };
+    const SRC = { Amazon: 0, "Open Library": 1, "Google Livres": 2 };
+    const props = new Map(); // id du tome -> { liste, choix, coche }
+    let fait = 0;
+    body.innerHTML = `<p class="meta" id="isEtat">${t("imgSerieCherche", 0, vols.length)}</p>`;
+    let prochain = 0;
+    await Promise.all([0, 1, 2, 3].map(async () => {
+      while (prochain < vols.length) {
+        const v = vols[prochain++];
+        try {
+          const r = await fetch(`${URL_SB}/functions/v1/images`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isbn: v.isbn13 }) });
+          const liste = ((await r.json()).images ?? []).sort((a, b) => (SRC[a.source] ?? 9) - (SRC[b.source] ?? 9));
+          if (liste.length) props.set(v.id, { liste, choix: 0, coche: true });
+        } catch { /* suivant */ }
+        fait++; const e = $("isEtat"); if (e) e.textContent = t("imgSerieCherche", fait, vols.length);
+      }
+    }));
+    const dessiner = () => {
+      const n = [...props.values()].filter(x => x.coche).length;
+      body.innerHTML = `<p class="meta" style="margin:0 0 8px">${t("imgSerieHint", props.size, vols.length)}</p>
+        <div class="couv-grille">${vols.map(v => { const p = props.get(v.id); return p
+          ? `<button data-v="${v.id}" class="${p.coche ? "" : "off"}"><img src="${esc(p.liste[p.choix].url)}" alt="" loading="lazy">
+              <b class="num">${v.numero}${v.variante ? " ★" : ""}</b><i class="ok">${p.coche ? "✓" : ""}</i>
+              <span>${esc(p.liste[p.choix].source)}${p.liste.length > 1 ? ` · ${p.choix + 1}/${p.liste.length} ↻` : ""}</span></button>`
+          : `<button disabled class="off vide"><b class="num">${v.numero}</b><span>${t("imgSerieAucune")}</span></button>`; }).join("")}</div>
+        <p class="meta" style="font-size:12px">${t("imgSerieAide")}</p>
+        <button class="btn" id="isGo" style="width:100%" ${n ? "" : "disabled"}>${t("imgSerieGo", n)}</button>
+        <p class="meta" id="isEtat" style="font-size:12px"></p>`;
+      body.querySelectorAll(".couv-grille [data-v]").forEach(b => {
+        const p = props.get(+b.dataset.v); let appui = null;
+        // toucher : coche / décoche ; appui long (ou clic droit) : image suivante
+        b.onpointerdown = () => { appui = setTimeout(() => { appui = "long"; p.choix = (p.choix + 1) % p.liste.length; p.coche = true; dessiner(); }, 450); };
+        b.onpointerup = () => { if (appui !== "long") { clearTimeout(appui); p.coche = !p.coche; dessiner(); } appui = null; };
+        b.oncontextmenu = e => { e.preventDefault(); };
+      });
+      const go = $("isGo");
+      if (go) go.onclick = async () => {
+        go.disabled = true;
+        const choisis = vols.filter(v => props.get(v.id)?.coche);
+        let ok = 0, err = 0, i = 0;
+        await Promise.all([0, 1, 2].map(async () => {
+          while (i < choisis.length) {
+            const v = choisis[i++], p = props.get(v.id);
+            try {
+              const r = await fetch(`${URL_SB}/functions/v1/images?url=${encodeURIComponent(p.liste[p.choix].url)}`);
+              if (!r.ok) throw new Error();
+              await envoyerPhotoTome(v, await rognerCouverture(await createImageBitmap(await r.blob())), false);
+              ok++;
+            } catch { err++; }
+            $("isEtat").textContent = t("imgSerieEnvoi", ok + err, choisis.length);
+          }
+        }));
+        const { data: tout } = await db.from("volumes").select("*").eq("serie_id", se.id).order("numero");
+        if (tout) await rememberVols(se.id, tout);
+        dlg.close(); titre.textContent = t("imgTitle");
+        say(t("imgSerieFini", ok) + (err ? ` (${t("imgSerieErr", err)})` : "")); render();
+      };
+    };
+    dessiner();
   }
 
   async function compresser(file) {
