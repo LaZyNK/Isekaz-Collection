@@ -17,6 +17,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--series", type=int, default=300, help="nombre maximum de séries à traiter")
     p.add_argument("--ids", default="", help="séries précises à traiter d'abord (ex. 1,67)")
+    p.add_argument("--max-appels", type=int, default=550,
+                   help="appels Google au plus (quota ≈ 1 000/jour) : le reste est gardé pour le site (recherches, images des tomes)")
     p.add_argument("--trous", action="store_true",
                    help="chercher à la BnF les tomes manquants des séries à trous (gratuit, sans quota Google)")
     a = p.parse_args()
@@ -33,6 +35,9 @@ def main():
     print(f"🔎 {len(liste)} séries à trous à compléter (BnF)" if a.trous else f"🖼️  {len(liste)} séries avec des tomes sans couverture à traiter")
     total, appels, ajouts = 0, 0, 0
     for i, s in enumerate(liste, 1):
+        if not a.trous and appels >= a.max_appels:
+            print(f"⏸️  {appels} appels Google utilisés : le reste du quota est gardé pour le site — suite demain")
+            break
         try:
             res = requests.post(f"{url}/functions/v1/recherche", headers=h, json={"completer": s["id"], **({"sources": "bnf"} if a.trous else {})}, timeout=150)
         except Exception as e:
@@ -48,7 +53,7 @@ def main():
         d = res.json()
         total += d.get("completes", 0)
         ajouts += d.get("ajoutsBnf", 0)
-        appels += d.get("appels", 1)
+        appels += d.get("appels", 1) + 1  # +1 : 2e recherche sans éditeur, parfois
         if i % 20 == 0:
             print(f"   {i}/{len(liste)} séries · {ajouts} tomes ajoutés · {total} tomes complétés · ~{appels} appels Google")
         time.sleep(1.0 if a.trous else 0.5)  # on reste poli avec la BnF

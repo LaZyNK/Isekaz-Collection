@@ -1653,6 +1653,16 @@
       <div class="progress"><i style="width:${s.nb_tomes ? Math.min(100, n / total * 100) : 100}%"></i></div></div>`;
   }
   // Une « œuvre » = toutes les éditions d'un même titre (éditeurs, formats, langues…)
+  // Recherche tolérante : « Yu Gi Oh », « yu-gi-oh » et « yugioh » trouvent tous « Yu-Gi-Oh ! 5D's » (ponctuation, accents et espaces ignorés)
+  function correspondRecherche(s, f, fn) {
+    if (`${s.titre} ${s.edition ?? ""} ${s.editeur ?? ""}`.toLowerCase().includes(f)) return true;
+    if (!fn) return false;
+    const colle = fn.replace(/ /g, "");
+    return [`${s.titre} ${s.edition ?? ""} ${s.editeur ?? ""}`, ...(s.titres_alt ?? [])].some(a => {
+      const c = cleOeuvre({ titre: a });
+      return c.includes(fn) || (colle.length >= 4 && c.replace(/ /g, "").includes(colle));
+    });
+  }
   const cleOeuvre = x => (x.titre || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   function regrouper(eds) {
     const m = new Map();
@@ -1837,8 +1847,7 @@
     if (state.filterIds) list = list.filter(s => state.filterIds.has(s.id));
     else if (f && !/^\d{13}$/.test(f.replace(/[^0-9]/g, ""))) {
       const fn = cleOeuvre({ titre: f });
-      list = list.filter(s => `${s.titre} ${s.edition ?? ""} ${s.editeur ?? ""}`.toLowerCase().includes(f)
-        || (fn && (s.titres_alt ?? []).some(a => cleOeuvre({ titre: a }).includes(fn))));
+      list = list.filter(s => correspondRecherche(s, f, fn));
     }
     list = list.filter(s => (!state.types.size || state.types.has(s.type || "manga")) && (!state.publics.size || state.publics.has(s.public))
       && (!state.genresF.size || (s.genres ?? []).some(g => state.genresF.has(g))));
@@ -1932,8 +1941,7 @@
     if (state.filterIds) list = list.filter(s => state.filterIds.has(s.id));
     else if (f && !/^\d{13}$/.test(f.replace(/[^0-9]/g, ""))) {
       const fn = cleOeuvre({ titre: f });
-      list = list.filter(s => `${s.titre} ${s.edition ?? ""} ${s.editeur ?? ""}`.toLowerCase().includes(f)
-        || (fn && (s.titres_alt ?? []).some(a => cleOeuvre({ titre: a }).includes(fn))));
+      list = list.filter(s => correspondRecherche(s, f, fn));
     }
     list = list.filter(s => (!state.types.size || state.types.has(s.type || "manga")) && (!state.publics.size || state.publics.has(s.public))
       && (!state.genresF.size || (s.genres ?? []).some(g => state.genresF.has(g))));
