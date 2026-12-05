@@ -216,4 +216,4 @@ create index if not exists series_codes_presse_idx on public.series using gin (c
 
 -- Admins : peuvent modifier / supprimer / ajouter n'importe quelle édition ou tome depuis le site
 create table if not exists public.admins (user_id uuid primary key references auth.users(id) on delete cascade, ajoute_le timestamptz default now());
--- est_admin() ; politiques « admins … » sur series et volumes ; admin_possesseurs(ids) ; admin_fusionner(de, vers)
+-- est_admin() ; politiques « admins … » sur series (ajout, modif, suppression) et volumes ; admin_possesseurs(ids) ; admin_fusionner(de, vers)
