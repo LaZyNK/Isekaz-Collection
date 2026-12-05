@@ -318,6 +318,14 @@
   .row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; padding: 14px 16px 8px; margin: 0 -16px;
          scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .row::-webkit-scrollbar { display: none; }
+  .row-wrap { position: relative; }
+  .row-fl { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 40px; height: 40px; border-radius: 50%;
+            border: 1px solid var(--line); background: rgba(12,7,9,.88); color: var(--white); font: 700 20px/1 Inter, sans-serif; cursor: pointer;
+            display: none; place-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.6); transition: background .15s, opacity .15s; }
+  .row-fl:hover { background: var(--red); border-color: var(--red); }
+  .row-fl.g { left: -14px; } .row-fl.d { right: -14px; }
+  .row-fl[hidden] { display: none !important; }
+  @media (hover: hover) and (pointer: fine) { .row-fl { display: grid; } }
   .tile { flex: 0 0 128px; width: 128px; min-width: 0; scroll-snap-align: start; cursor: pointer; position: relative; }
   .tile.wide { flex-basis: 156px; width: 156px; }
   .tile-cover { position: relative; aspect-ratio: 2/3; border-radius: 8px; overflow: hidden; display: grid; place-items: center;
@@ -1020,6 +1028,24 @@
 
   const $ = id => document.getElementById(id);
   const app = $("app"), notice = $("notice"), q = $("q");
+  // Rangées horizontales : flèches ‹ › sur les côtés (souris), masquées au début / à la fin de la rangée
+  function flechesRangees() {
+    app.querySelectorAll(".row:not([data-fl])").forEach(row => {
+      row.dataset.fl = "1";
+      const wrap = document.createElement("div"); wrap.className = "row-wrap";
+      const g = Object.assign(document.createElement("button"), { className: "row-fl g", type: "button", textContent: "‹", ariaLabel: "◀" });
+      const d = Object.assign(document.createElement("button"), { className: "row-fl d", type: "button", textContent: "›", ariaLabel: "▶" });
+      row.parentNode.insertBefore(wrap, row); wrap.append(g, row, d);
+      const maj = () => { g.hidden = row.scrollLeft < 8; d.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 8; };
+      const pas = () => Math.max(row.clientWidth * 0.85, 140);
+      g.onclick = e => { e.stopPropagation(); row.scrollBy({ left: -pas(), behavior: "smooth" }); };
+      d.onclick = e => { e.stopPropagation(); row.scrollBy({ left: pas(), behavior: "smooth" }); };
+      row.addEventListener("scroll", maj, { passive: true });
+      new ResizeObserver(maj).observe(row);
+      requestAnimationFrame(maj);
+    });
+  }
+  new MutationObserver(() => flechesRangees()).observe(app, { childList: true, subtree: true });
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const state = { user: null, profile: null, series: [], coll: new Map(), view: "accueil", serie: null, filterIds: null, limit: 60,
                   types: new Set(store.get("isekaz.types", [])), publics: new Set(store.get("isekaz.publics", [])),
