@@ -39,6 +39,7 @@ def main():
     s.headers.update(UA)
     for i, v in enumerate(liste, 1):
         lien = OL.format(v["isbn13"])
+        t0 = time.time()
         try:
             res = s.get(lien, allow_redirects=True, timeout=30, stream=True)
             debut = next(res.iter_content(4096), b"") if res.status_code == 200 else b""
@@ -65,7 +66,7 @@ def main():
             print(f"   ⚠️  tome {v['id']} : HTTP {u.status_code}")
         if i % 200 == 0:
             print(f"   {i}/{len(liste)} vérifiés · {trouves} couvertures trouvées")
-        time.sleep(a.pause)
+        time.sleep(max(0.0, a.pause - (time.time() - t0)))  # 1 demande toutes les 3,1 s au plus, réponse comprise
     print(f"✅ {trouves} couvertures trouvées chez Open Library")
 
 
