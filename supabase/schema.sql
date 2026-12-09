@@ -223,3 +223,7 @@ create table if not exists public.lens_usage (user_id uuid not null references a
 -- lens_compter(user, max) : serveur seulement ; 40 analyses/jour par membre, 300 pour les admins
 -- lens_jour (total du site par jour) ; lens_cache (empreinte de l'image → résultat, 30 jours)
 -- lens_reserver(user, admin, max_site) : part par membre 40/20/10/3 selon ce qui reste au site, 300 pour un admin
+
+-- Couvertures Open Library (scripts/couvertures_ol.py, chaque nuit) : volumes.ol_maj = déjà demandé une fois
+alter table public.volumes add column if not exists ol_maj timestamptz;
+-- volumes_sans_image_ol(limite) : serveur seulement, tomes possédés/souhaités d'abord

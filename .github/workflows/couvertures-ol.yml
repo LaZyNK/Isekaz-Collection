@@ -1,0 +1,27 @@
+name: Couvertures (Open Library)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Nombre maximum de tomes à vérifier"
+        required: true
+        default: "6500"
+  schedule:
+    - cron: "43 1 * * *"   # toutes les nuits vers 2 h 45 (heure de Paris)
+
+jobs:
+  couvertures-ol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Couvertures Open Library
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/couvertures_ol.py --max "${{ inputs.max || '6500' }}"
