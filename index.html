@@ -772,10 +772,10 @@
       lens: "Photo", lensAlbum: "Mes photos / capture", lensHint: "Lens IA : prends un tome en photo, choisis une image de ton album ou une capture (Vinted…). Sur PC, tu peux aussi coller une capture avec Ctrl+V.",
       lensIA: "L'IA regarde ton image…", lensConnexion: "Connecte-toi pour utiliser la Lens IA.", lensRienIA: "L'IA n'a reconnu aucun manga sur cette image.",
       lensEssaiTexte: "Essayer la lecture simple du texte", lensResume: (n, a) => `${n} tome(s) reconnu(s) · ${a} déjà dans ta collection`,
-      lensReste: n => `${n} analyse(s) restante(s) aujourd'hui`, lensLu: "Lu :", lensDoute: "pas sûr", lensAutre: "Autre série ou édition",
+      lensReste: n => `plus que ${n} analyse(s) aujourd'hui pour tout le site`, lensLu: "Lu :", lensDoute: "pas sûr", lensAutre: "Autre série ou édition",
       lensPasSerie: "Cette série n'est pas encore au catalogue.", lensSansNum: "Numéros de tome non visibles : ouvre la série pour pointer.",
       lensPasCat: "Pas encore au catalogue", lensAs: q => `✓ Tu l'as${q > 1 ? ` (×${q})` : ""}`, lensSouhait: "♡ Dans tes souhaits", lensPasAs: "Tu ne l'as pas",
-      lensVie: "L'image est envoyée à Google Gemini pour être analysée, puis oubliée par le site.",
+      lensVie: "L'image est envoyée à une IA (Gemini ou Claude) pour être analysée ; le site ne garde que le résultat.",
       lensReading: "Lecture de la photo…", lensLoading: "Chargement de la lecture de texte (une seule fois)…",
       lensFound: "Titres reconnus :", lensNone: "Aucune série du catalogue ne correspond.", lensText: "Texte lu (modifiable) :",
       lensSearch: "Chercher chez les éditeurs", lensOffline: "La lecture du texte a besoin du réseau la première fois.",
@@ -960,10 +960,10 @@
       lens: "Photo", lensAlbum: "My photos / screenshot", lensHint: "AI Lens: photograph a volume, pick an image from your gallery or a screenshot (Vinted…). On PC you can also paste a screenshot with Ctrl+V.",
       lensIA: "The AI is looking at your image…", lensConnexion: "Log in to use the AI Lens.", lensRienIA: "The AI found no manga in this image.",
       lensEssaiTexte: "Try simple text reading", lensResume: (n, a) => `${n} volume(s) recognised · ${a} already in your collection`,
-      lensReste: n => `${n} scan(s) left today`, lensLu: "Read:", lensDoute: "unsure", lensAutre: "Another series or edition",
+      lensReste: n => `only ${n} scan(s) left today for the whole site`, lensLu: "Read:", lensDoute: "unsure", lensAutre: "Another series or edition",
       lensPasSerie: "This series isn't in the catalogue yet.", lensSansNum: "Volume numbers not visible: open the series to tick them.",
       lensPasCat: "Not in the catalogue yet", lensAs: q => `✓ You own it${q > 1 ? ` (×${q})` : ""}`, lensSouhait: "♡ On your wishlist", lensPasAs: "You don't own it",
-      lensVie: "The image is sent to Google Gemini for analysis, then forgotten by the site.",
+      lensVie: "The image is sent to an AI (Gemini or Claude) for analysis; the site only keeps the result.",
       lensReading: "Reading the photo…", lensLoading: "Loading text recognition (only once)…",
       lensFound: "Recognised titles:", lensNone: "No series in the catalogue matches.", lensText: "Text read (editable):",
       lensSearch: "Search publishers", lensOffline: "Text recognition needs the network the first time.",
@@ -3027,7 +3027,7 @@
   }
 
   // ---------- Lens IA (Gemini) : photo d'album, capture Vinted, lot de tomes… ----------
-  async function imageEnBase64(fichier, max = 1280) {
+  async function imageEnBase64(fichier, max = 1024) {
     const bmp = await createImageBitmap(fichier);
     const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
@@ -3154,7 +3154,7 @@
     const dessiner = () => {
       const tous = blocs.flatMap(b => (b.vols ?? []).filter(v => !v.variante || b.it.variante));
       const nA = tous.filter(v => etatPossession(v.id) === "a").length;
-      fb.innerHTML = `<p class="meta" style="margin:0 0 10px">${t("lensResume", tous.length, nA)}${reste != null ? ` · ${t("lensReste", reste)}` : ""}</p>
+      fb.innerHTML = `<p class="meta" style="margin:0 0 10px">${t("lensResume", tous.length, nA)}${reste != null && reste < 100 ? ` · ${t("lensReste", reste)}` : ""}</p>
         ${blocs.map((b, i) => {
           const c = b.cands[b.choix], s = c?.s, it = b.it;
           const lu = `${esc(it.titre)}${it.numeros.length ? ` · T. ${it.numeros.slice(0, 12).join(", ")}${it.numeros.length > 12 ? "…" : ""}` : ""}${it.editeur ? ` · ${esc(it.editeur)}` : ""}${it.edition ? ` · ${esc(it.edition)}` : ""}`;
