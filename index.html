@@ -3659,7 +3659,19 @@
   const fmtPrix = (p, dev) => { try { return new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-GB", { style: "currency", currency: dev || "EUR" }).format(p); } catch { return `${p} ${dev ?? ""}`; } };
 
   async function chercherFiche(isbn) {
-    if (!estLivre(isbn)) return chercherProduit(isbn);
+    if (!estLivre(isbn)) {
+      let p = await chercherProduit(isbn);
+      // DVD / Blu-ray / VHS inconnu : la BnF (dépôt légal vidéo) le connaît peut-être → fiche créée tout de suite
+      if (!p && !isOffline()) {
+        try {
+          const r = await fetch(`${URL_SB}/functions/v1/recherche`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ video: isbn }) });
+          const d = await r.json();
+          if (d.series?.length) { await loadSeries(); p = await chercherProduit(isbn); }
+        } catch { /* pas de réponse : fiche « produit inconnu » */ }
+      }
+      return p;
+    }
     // 1. copie locale (marche hors ligne)
     const sid = ((await local.get("isbnIndex")) ?? {})[isbn];
     let v = null;

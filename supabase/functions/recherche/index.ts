@@ -235,6 +235,41 @@ async function bnf(q: string, cql?: string): Promise<Tome[]> {
   return [...garde.values()].map(({ taille: _t, _annee: _a, _edNom: _e, ...t }) => t as Tome);
 }
 
+// Notice vidéo de la BnF (DVD, Blu-ray, VHS) par code EAN (champ 073). Titre = œuvre, sous-titres = édition, « vol. 3 » = numéro.
+async function bnfVideo(ean: string): Promise<{ titre: string; edition: string | null; editeur: string; type: string; numero: number;
+    titreTome: string; contenu: string | null; collector: boolean; annee: string } | null> {
+  const url = new URL("https://catalogue.bnf.fr/api/SRU");
+  url.searchParams.set("version", "1.2"); url.searchParams.set("operation", "searchRetrieve");
+  url.searchParams.set("query", `bib.ean all "${ean}"`);
+  url.searchParams.set("recordSchema", "unimarcxchange"); url.searchParams.set("maximumRecords", "3");
+  let txt = "";
+  try { const r = await fetch(url, { headers: { "User-Agent": "IsekazCollection/1.0" } }); if (!r.ok) return null; txt = await r.text(); }
+  catch { return null; }
+  for (const rec of txt.split("<mxc:record").slice(1)) {
+    const f = (t: string) => champs(rec, t);
+    if (!f("073").some((x) => (x.a ?? []).some((a) => a.replace(/\D/g, "") === ean))) continue;
+    const t200 = f("200")[0] ?? {};
+    const titre = propreT(t200.a?.[0] ?? "");
+    if (!titre) continue;
+    const parts = [...(t200.a ?? []).slice(1), ...(t200.e ?? []), ...(t200.h ?? []), ...(t200.i ?? [])].map(propreT).filter(Boolean);
+    let numero = 1;
+    const reste: string[] = [];
+    for (const p of parts) {
+      const m = p.match(/^(?:vol(?:ume)?\.?|box|coffret|partie|saison|disque|dvd|blu-?ray)\s*0*(\d{1,3})$/i) ?? p.match(/^0*(\d{1,3})$/);
+      if (m && numero === 1) numero = +m[1]; else reste.push(p);
+    }
+    const desc = f("215").flatMap((x) => [...(x.a ?? []), ...(x.e ?? [])]).join(" ; ");
+    const type = /\bvhs\b|vid[ée]ocassette/i.test(desc) ? "vhs" : /\bBD vid[ée]o|blu-?ray|\bBD\b/i.test(desc) ? "bluray" : "dvd";
+    const texte = `${parts.join(" ")} ${desc}`;
+    const collector = /collector|limit[ée]e|steelbook/i.test(texte);
+    const edition = reste.filter((p) => !/^(images anim[ée]es|vid[ée]o)$/i.test(p)).join(" - ").slice(0, 120) || null;
+    const editeur = editeurPropre((prem(f("214"), "c") || prem(f("210"), "c") || INCONNU).replace(/\s*\[.*?\]\s*/g, " ").trim());
+    const annee = (`${prem(f("214"), "d")} ${prem(f("210"), "d")}`.match(/(19|20)\d{2}/) ?? [""])[0];
+    return { titre, edition, editeur, type, numero, titreTome: [titre, ...parts].join(" - ").slice(0, 200), contenu: desc.slice(0, 200) || null, collector, annee };
+  }
+  return null;
+}
+
 // Range les tomes par série et les enregistre ; renvoie les id des séries touchées.
 async function enregistrer(tomes: Tome[]): Promise<number[]> {
   // les tomes déjà connus (souvent venus de la BnF, sans image) récupèrent couverture, date exacte, prix et résumé
@@ -434,6 +469,32 @@ Deno.serve(async (req) => {
     if (quota) return json({ serie: se.id, quota: true }, 429); // on réessaiera demain, sans marquer la série comme faite
     await db.from("series").update({ couv_maj: new Date().toISOString() }).eq("id", se.id);
     return json({ serie: se.id, trouves: tomes.length, completes, ajoutsBnf, appels: pages.length });
+  }
+
+  // DVD / Blu-ray / VHS scanné (code EAN, pas un ISBN) : fiche créée depuis le dépôt légal de la BnF
+  const video = String(body.video ?? "").replace(/[^0-9]/g, "");
+  if (video) {
+    if (!/^\d{12,13}$/.test(video) || /^97[89]/.test(video)) return json({ error: "EAN invalide" }, 400);
+    const { data: deja } = await db.from("volumes").select("serie_id").or(`isbn13.eq.${video},isbn_alt.cs.{${video}}`).limit(1);
+    if (deja?.length) return json({ series: [deja[0].serie_id], source: "base" });
+    const v = await bnfVideo(video);
+    if (!v) return json({ series: [], source: "introuvable" });
+    const { data: canon } = await db.rpc("editeur_canonique", { nom: v.editeur });
+    const editeur = typeof canon === "string" && canon ? canon : v.editeur;
+    let { data: se } = await db.from("series").select("id").eq("titre", v.titre).eq("type", v.type).ilike("editeur", editeur)
+      .filter("edition", v.edition ? "eq" : "is", v.edition ?? null).maybeSingle();
+    if (!se) {
+      const r = await db.from("series").insert({ titre: v.titre, edition: v.edition, editeur, langue: "fr", type: v.type, source: "bnf" }).select("id").single();
+      if (r.error) { // même titre + édition + éditeur déjà présent (autre type) : on s'y range
+        const { data: autre } = await db.from("series").select("id").eq("titre", v.titre).eq("editeur", editeur)
+          .filter("edition", v.edition ? "eq" : "is", v.edition ?? null).maybeSingle();
+        if (!autre) return json({ error: r.error.message }, 500);
+        se = autre;
+      } else se = r.data;
+    }
+    // (la mention collector / limitée reste dans le nom de l'édition, pas en variante : sinon un faux trou au n°1)
+    await db.from("volumes").insert({ serie_id: se!.id, numero: v.numero, isbn13: video, titre: v.titreTome, contenu: v.contenu });
+    return json({ series: [se!.id], source: "bnf" });
   }
 
   // Un tome manquant d'une série : ISBN possibles (BnF + Google), que le membre choisit lui-même. Rien n'est enregistré ici.
