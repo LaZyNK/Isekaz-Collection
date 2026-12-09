@@ -217,3 +217,7 @@ create index if not exists series_codes_presse_idx on public.series using gin (c
 -- Admins : peuvent modifier / supprimer / ajouter n'importe quelle édition ou tome depuis le site
 create table if not exists public.admins (user_id uuid primary key references auth.users(id) on delete cascade, ajoute_le timestamptz default now());
 -- est_admin() ; politiques « admins … » sur series (ajout, modif, suppression) et volumes ; admin_possesseurs(ids) ; admin_fusionner(de, vers)
+
+-- Lens IA (fonction lens, Gemini) : compteur d'analyses par membre et par jour
+create table if not exists public.lens_usage (user_id uuid not null references auth.users(id) on delete cascade, jour date not null default current_date, n integer not null default 0, primary key (user_id, jour));
+-- lens_compter(user, max) : serveur seulement ; 40 analyses/jour par membre, 300 pour les admins

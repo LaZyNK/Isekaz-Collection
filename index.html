@@ -542,6 +542,15 @@
   .imp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), var(--sakura)); transition: width .2s; }
   .imp-list { max-height: 160px; overflow: auto; font-size: 12px; color: var(--muted); background: var(--panel); border-radius: 8px; padding: 8px; }
   .lens-res { display: grid; gap: 8px; margin-top: 10px; }
+  .lens-entrees { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .lens-entrees .lens-btn { margin-top: 0; }
+  .lens-bloc { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .lens-tete { display: flex; gap: 8px; align-items: center; }
+  .lens-tete select { flex: 1; min-width: 0; }
+  .lens-v { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  .lens-v.owned { border-color: var(--red); }
+  .lens-v .btn { flex: none; padding: 7px 11px; }
+  .lens-etat { font-size: 13px; font-weight: 600; } .lens-etat.a { color: #7ee2a8; } .lens-etat.s { color: var(--sakura); } .lens-etat.n { color: var(--muted); }
   .lens-res button { text-align: left; }
 </style>
 </head>
@@ -591,14 +600,17 @@
     <p class="scan-status" id="scanStatus"></p>
     <form class="manual" id="manualForm"><input id="manualIsbn" inputmode="numeric" maxlength="17" data-i18n-placeholder="isbnPh">
       <button class="btn" type="submit">OK</button></form>
-    <label class="btn ghost lens-btn">📷 <span data-i18n="lens"></span>
-      <input type="file" id="lensInput" accept="image/*" capture="environment" hidden></label>
+    <div class="lens-entrees">
+      <label class="btn ghost lens-btn">📷 <span data-i18n="lens"></span>
+        <input type="file" id="lensInput" accept="image/*" capture="environment" hidden></label>
+      <label class="btn ghost lens-btn">🖼️ <span data-i18n="lensAlbum"></span>
+        <input type="file" id="lensAlbum" accept="image/*" hidden></label></div>
     <p class="meta" style="font-size:13px;margin:6px 0 0" data-i18n="lensHint"></p>
   </div>
 </dialog>
 
 <dialog id="fiche" class="sheet">
-  <div class="sheet-head"><h3 data-i18n="product"></h3><button class="x" id="ficheClose" aria-label="×">×</button></div>
+  <div class="sheet-head"><h3 id="ficheTitre" data-i18n="product"></h3><button class="x" id="ficheClose" aria-label="×">×</button></div>
   <div class="sheet-body" id="ficheBody"></div>
 </dialog>
 
@@ -757,7 +769,13 @@
       alertsOn: "🔔 Activer les notifications", alertsOk: "🔔 Notifications activées", alertsNo: "Notifications bloquées dans les réglages du navigateur.",
       alertMsg: n => `🔔 ${n} sortie${n > 1 ? "s" : ""} dans tes séries cette semaine — voir le Planning.`,
       notifTitle: "Isekaz — sorties de la semaine", notifBody: l => l.join(" · "),
-      lens: "Lens : reconnaître une couverture", lensHint: "Pour les coffrets ou objets sans code-barres : prends la couverture en photo, le site lit le titre.",
+      lens: "Photo", lensAlbum: "Mes photos / capture", lensHint: "Lens IA : prends un tome en photo, choisis une image de ton album ou une capture (Vinted…). Sur PC, tu peux aussi coller une capture avec Ctrl+V.",
+      lensIA: "L'IA regarde ton image…", lensConnexion: "Connecte-toi pour utiliser la Lens IA.", lensRienIA: "L'IA n'a reconnu aucun manga sur cette image.",
+      lensEssaiTexte: "Essayer la lecture simple du texte", lensResume: (n, a) => `${n} tome(s) reconnu(s) · ${a} déjà dans ta collection`,
+      lensReste: n => `${n} analyse(s) restante(s) aujourd'hui`, lensLu: "Lu :", lensDoute: "pas sûr", lensAutre: "Autre série ou édition",
+      lensPasSerie: "Cette série n'est pas encore au catalogue.", lensSansNum: "Numéros de tome non visibles : ouvre la série pour pointer.",
+      lensPasCat: "Pas encore au catalogue", lensAs: q => `✓ Tu l'as${q > 1 ? ` (×${q})` : ""}`, lensSouhait: "♡ Dans tes souhaits", lensPasAs: "Tu ne l'as pas",
+      lensVie: "L'image est envoyée à Google Gemini pour être analysée, puis oubliée par le site.",
       lensReading: "Lecture de la photo…", lensLoading: "Chargement de la lecture de texte (une seule fois)…",
       lensFound: "Titres reconnus :", lensNone: "Aucune série du catalogue ne correspond.", lensText: "Texte lu (modifiable) :",
       lensSearch: "Chercher chez les éditeurs", lensOffline: "La lecture du texte a besoin du réseau la première fois.",
@@ -939,7 +957,13 @@
       alertsOn: "🔔 Turn on notifications", alertsOk: "🔔 Notifications on", alertsNo: "Notifications are blocked in the browser settings.",
       alertMsg: n => `🔔 ${n} release${n > 1 ? "s" : ""} in your series this week — see Releases.`,
       notifTitle: "Isekaz — this week's releases", notifBody: l => l.join(" · "),
-      lens: "Lens: recognise a cover", lensHint: "For boxes or items without a barcode: take a photo of the cover and the site reads the title.",
+      lens: "Photo", lensAlbum: "My photos / screenshot", lensHint: "AI Lens: photograph a volume, pick an image from your gallery or a screenshot (Vinted…). On PC you can also paste a screenshot with Ctrl+V.",
+      lensIA: "The AI is looking at your image…", lensConnexion: "Log in to use the AI Lens.", lensRienIA: "The AI found no manga in this image.",
+      lensEssaiTexte: "Try simple text reading", lensResume: (n, a) => `${n} volume(s) recognised · ${a} already in your collection`,
+      lensReste: n => `${n} scan(s) left today`, lensLu: "Read:", lensDoute: "unsure", lensAutre: "Another series or edition",
+      lensPasSerie: "This series isn't in the catalogue yet.", lensSansNum: "Volume numbers not visible: open the series to tick them.",
+      lensPasCat: "Not in the catalogue yet", lensAs: q => `✓ You own it${q > 1 ? ` (×${q})` : ""}`, lensSouhait: "♡ On your wishlist", lensPasAs: "You don't own it",
+      lensVie: "The image is sent to Google Gemini for analysis, then forgotten by the site.",
       lensReading: "Reading the photo…", lensLoading: "Loading text recognition (only once)…",
       lensFound: "Recognised titles:", lensNone: "No series in the catalogue matches.", lensText: "Text read (editable):",
       lensSearch: "Search publishers", lensOffline: "Text recognition needs the network the first time.",
@@ -3002,12 +3026,65 @@
     return morceaux.join(" ").replace(/\s+/g, " ").trim();
   }
 
+  // ---------- Lens IA (Gemini) : photo d'album, capture Vinted, lot de tomes… ----------
+  async function imageEnBase64(fichier, max = 1280) {
+    const bmp = await createImageBitmap(fichier);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", .85).split(",")[1];
+  }
+  async function appelLensIA(fichier) {
+    const { data } = await db.auth.getSession();
+    const jeton = data?.session?.access_token;
+    if (!jeton) return { error: "connexion", message: t("lensConnexion") };
+    try {
+      const r = await fetch(`${URL_SB}/functions/v1/lens`, { method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jeton}` },
+        body: JSON.stringify({ image: await imageEnBase64(fichier) }) });
+      return await r.json();
+    } catch { return { error: "reseau", message: t("lensOffline") }; }
+  }
+  // similarité de titres par trigrammes (tolère fautes, ponctuation, mots en plus)
+  const trigCache = new Map();
+  function trig(s) {
+    const k = normL(s);
+    if (trigCache.has(k)) return trigCache.get(k);
+    const x = `  ${k} `, g = new Set();
+    for (let i = 0; i < x.length - 2; i++) g.add(x.slice(i, i + 3));
+    trigCache.set(k, g); return g;
+  }
+  function dice(a, b) { let n = 0; for (const x of a) if (b.has(x)) n++; return a.size + b.size ? 2 * n / (a.size + b.size) : 0; }
+  function candidatsLens(it) {
+    const ti = trig(it.titre), colle = normL(it.titre).replace(/ /g, "");
+    const ed = normL(it.edition ?? ""), edr = normL(it.editeur ?? "");
+    return state.series.filter(s => state.adulte || !s.nsfw).map(s => {
+      let best = 0;
+      for (const n of [s.titre, ...(s.titres_alt ?? [])]) {
+        if (!n) continue;
+        const sc = normL(n).replace(/ /g, "") === colle ? 1 : dice(ti, trig(n));
+        if (sc > best) best = sc;
+      }
+      if (best < .45) return null;
+      let bonus = 0;
+      const se = normL(s.edition ?? ""), sed = normL(s.editeur ?? "");
+      if (edr && sed && (sed.includes(edr) || edr.includes(sed))) bonus += .12;
+      if (ed) bonus += se && (se.includes(ed) || ed.includes(se)) ? .15 : se ? 0 : -.05;
+      else bonus += se ? -.04 : .04;
+      bonus += (s.langue || "fr") === (it.langue || "fr") ? .05 : -.12;
+      return { s, sc: best + bonus };
+    }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 8);
+  }
+  const etatPossession = id => { const c = state.coll.get(id); return c?.quantite > 0 ? "a" : c?.souhait ? "s" : "n"; };
+
   async function lens(fichier) {
     stopScanner(); $("scanner").close();
     const fb = $("ficheBody");
+    $("ficheTitre").textContent = "Lens IA";
+    $("fiche").addEventListener("close", () => { $("ficheTitre").textContent = t("product"); }, { once: true });
     $("fiche").showModal();
-    fb.innerHTML = `<p class="meta">${t("lensReading")}</p>`;
-    // 1. un code-barres sur la photo ? (plus fiable que la lecture du texte)
+    fb.innerHTML = `<p class="meta">${t("lensIA")}</p>`;
+    // 1. un code-barres sur la photo ? (le plus fiable)
     try {
       if ("BarcodeDetector" in window) {
         const bmp = await createImageBitmap(fichier);
@@ -3016,7 +3093,20 @@
         if (ok) { $("fiche").close(); return openFiche(ok); }
       }
     } catch { /* pas de détecteur */ }
-    // 2. lecture du texte de la couverture
+    // 2. l'IA regarde l'image
+    if (!isOffline()) {
+      const r = await appelLensIA(fichier);
+      if (!r.error) return dessinerLensIA(r.items ?? [], r.reste, fichier);
+      if (r.error === "connexion") { fb.innerHTML = `<p class="empty">${esc(r.message)}</p><button class="btn" id="lensLogin">${t("login")}</button>`;
+        $("lensLogin").onclick = () => { $("fiche").close(); openAuth("login"); }; return; }
+      fb.innerHTML = `<p class="meta">${esc(r.message ?? t("lensOffline"))}</p>`;
+      await new Promise(ok => setTimeout(ok, 1200));
+    }
+    return lensTexte(fichier);
+  }
+  // ancienne Lens : lecture du texte dans le navigateur (si l'IA est indisponible)
+  async function lensTexte(fichier) {
+    const fb = $("ficheBody");
     let texte = "";
     try {
       if (!window.Tesseract) fb.innerHTML = `<p class="meta">${t("lensLoading")}</p>`;
@@ -3026,6 +3116,88 @@
     } catch { fb.innerHTML = `<p class="empty">${t("lensOffline")}</p>`; return; }
     dessinerLens(texte);
   }
+
+  async function dessinerLensIA(items, reste, fichier) {
+    const fb = $("ficheBody");
+    if (!items.length) {
+      fb.innerHTML = `<p class="empty">${t("lensRienIA")}</p><button class="btn ghost" id="lensOcr">${t("lensEssaiTexte")}</button>`;
+      $("lensOcr").onclick = () => lensTexte(fichier); return;
+    }
+    // pour chaque livre repéré : ISBN lu → tome exact ; sinon meilleure édition du catalogue
+    const parIsbn = await volumesParIsbn(items.map(i => i.isbn).filter(Boolean)).catch(() => []);
+    const blocs = items.map(it => {
+      const v = it.isbn && (parIsbn ?? []).find(x => x.isbn === it.isbn)?.v;
+      const cands = candidatsLens(it);
+      if (v) { const s = state.series.find(x => x.id === v.serie_id); if (s) { cands.unshift({ s, sc: 2 }); if (!it.numeros.length) it.numeros = [v.numero]; } }
+      const vus = new Set();
+      return { it, cands: cands.filter(c => !vus.has(c.s.id) && vus.add(c.s.id)), choix: 0, vols: null };
+    });
+    const charger = async b => {
+      const s = b.cands[b.choix]?.s;
+      if (!s) { b.vols = []; return; }
+      let rq = db.from("volumes").select("*").eq("serie_id", s.id).order("numero").order("id");
+      if (b.it.numeros.length) rq = rq.in("numero", b.it.numeros);
+      const { data } = await rq.limit(200);
+      b.vols = data ?? (await local.get(`vols:${s.id}`) ?? []).filter(v => !b.it.numeros.length || b.it.numeros.includes(v.numero));
+    };
+    await Promise.all(blocs.map(charger));
+    const ligneTome = (s, n, v) => {
+      if (!v) return `<div class="lens-v"><div class="pv-img"><span>${n}</span></div><div class="pv-txt"><b>${t("tome")} ${n}</b><br><span class="meta">${t("lensPasCat")}</span></div>
+        <button type="button" class="btn ghost" data-lajout="${s.id}:${n}">＋</button></div>`;
+      const e = etatPossession(v.id), q = state.coll.get(v.id)?.quantite ?? 0;
+      return `<div class="lens-v ${e === "a" ? "owned" : ""}"><div class="pv-img">${imgCouv(v, "S") || `<span>${v.numero}</span>`}</div>
+        <div class="pv-txt"><b>${t("tome")} ${v.numero}</b>${v.variante_nom ? ` <span class="meta">· ${esc(v.variante_nom)}</span>` : ""}<br>
+          <span class="lens-etat ${e}">${e === "a" ? t("lensAs", q) : e === "s" ? t("lensSouhait") : t("lensPasAs")}</span></div>
+        ${e === "a" ? "" : `<button type="button" class="btn" data-lown="${v.id}">${t("own")}</button>`}
+        ${e === "n" ? `<button type="button" class="btn ghost" data-lwish="${v.id}" title="${esc(t("wishT"))}">♡</button>` : ""}</div>`;
+    };
+    const dessiner = () => {
+      const tous = blocs.flatMap(b => (b.vols ?? []).filter(v => !v.variante || b.it.variante));
+      const nA = tous.filter(v => etatPossession(v.id) === "a").length;
+      fb.innerHTML = `<p class="meta" style="margin:0 0 10px">${t("lensResume", tous.length, nA)}${reste != null ? ` · ${t("lensReste", reste)}` : ""}</p>
+        ${blocs.map((b, i) => {
+          const c = b.cands[b.choix], s = c?.s, it = b.it;
+          const lu = `${esc(it.titre)}${it.numeros.length ? ` · T. ${it.numeros.slice(0, 12).join(", ")}${it.numeros.length > 12 ? "…" : ""}` : ""}${it.editeur ? ` · ${esc(it.editeur)}` : ""}${it.edition ? ` · ${esc(it.edition)}` : ""}`;
+          if (!s) return `<div class="lens-bloc"><p class="meta" style="margin:0">${t("lensLu")} ${lu}</p><p style="margin:6px 0">${t("lensPasSerie")}</p>
+            <button class="btn ghost" data-lweb="${i}">${t("lensSearch")}</button></div>`;
+          const nums = it.numeros.length ? it.numeros : [];
+          // tome normal, sauf si l'IA a vu une version spéciale (collector, coffret…)
+          const duNum = n => { const tous = (b.vols ?? []).filter(v => v.numero === n);
+            const vn = normL(it.variante ?? ""), spe = tous.filter(v => v.variante), norm = tous.filter(v => !v.variante);
+            if (vn) { const m = spe.filter(v => normL(`${v.variante} ${v.variante_nom ?? ""}`).split(" ").some(w => w.length > 3 && vn.includes(w))); return m.length ? m : spe.length ? spe : norm; }
+            return norm.length ? norm : tous; };
+          const lignes = nums.length ? nums.map(n => duNum(n).map(v => ligneTome(s, n, v)).join("") || ligneTome(s, n, null)).join("")
+            : `<p class="meta" style="margin:4px 0">${t("lensSansNum")}</p>`;
+          return `<div class="lens-bloc">
+            <p class="meta" style="margin:0">${t("lensLu")} ${lu}${it.confiance < .6 ? ` <span class="soon" style="margin:0">${t("lensDoute")}</span>` : ""}</p>
+            <div class="lens-tete"><select data-lchoix="${i}" aria-label="${esc(t("lensAutre"))}">${b.cands.map((x, j) => `<option value="${j}" ${j === b.choix ? "selected" : ""}>${esc(`${x.s.titre} — ${x.s.edition || t("simple")} · ${x.s.editeur ?? "—"}${(x.s.langue || "fr") !== "fr" ? ` (${x.s.langue.toUpperCase()})` : ""}`)}</option>`).join("")}</select>
+              <button class="btn ghost" data-lvoir="${s.id}">${t("seeSerie")}</button></div>
+            <div class="presse-liste">${lignes}</div></div>`;
+        }).join("")}
+        <p class="meta" style="font-size:12px;margin-top:12px">${t("lensVie")}</p>`;
+      fb.querySelectorAll("[data-lchoix]").forEach(sel => sel.onchange = async () => {
+        const b = blocs[+sel.dataset.lchoix]; b.choix = +sel.value; b.vols = null; await charger(b); dessiner(); });
+      fb.querySelectorAll("[data-lvoir]").forEach(x => x.onclick = () => { $("fiche").close(); openSerie(+x.dataset.lvoir); });
+      fb.querySelectorAll("[data-lweb]").forEach(x => x.onclick = () => { const ti = blocs[+x.dataset.lweb].it.titre; $("fiche").close(); q.value = ti; state.view = "catalogue"; render(); searchOnline(ti); });
+      fb.querySelectorAll("[data-lajout]").forEach(x => x.onclick = () => { const [sid, n] = x.dataset.lajout.split(":").map(Number);
+        const s = state.series.find(e => e.id === sid); $("fiche").close(); if (s) ouvrirTomeManquant(s, n); });
+      fb.querySelectorAll("[data-lown]").forEach(x => x.onclick = async () => {
+        if (!state.user) { $("fiche").close(); openAuth("login"); return; }
+        const id = +x.dataset.lown; await setEntry(id, { quantite: (state.coll.get(id)?.quantite ?? 0) + 1 }); dessiner(); });
+      fb.querySelectorAll("[data-lwish]").forEach(x => x.onclick = async () => {
+        if (!state.user) { $("fiche").close(); openAuth("login"); return; }
+        await setEntry(+x.dataset.lwish, { souhait: true }); dessiner(); });
+    };
+    dessiner();
+  }
+  // Ctrl+V d'une capture d'écran (PC) : lance la Lens directement
+  addEventListener("paste", e => {
+    const el = document.activeElement;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+    const f = [...(e.clipboardData?.items ?? [])].find(i => i.type.startsWith("image/"))?.getAsFile();
+    if (f) { e.preventDefault(); document.querySelectorAll("dialog[open]").forEach(d => d.id !== "fiche" && d.close()); lens(f); }
+  });
+
   function dessinerLens(texte) {
     const res = rapprocher(texte), fb = $("ficheBody");
     texte = motsLus(texte).join(" ");
@@ -4008,6 +4180,7 @@
   $("ficheClose").onclick = () => $("fiche").close();
   $("manualForm").addEventListener("submit", e => { e.preventDefault(); found($("manualIsbn").value); });
   $("lensInput").onchange = e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) lens(f); };
+  $("lensAlbum").onchange = e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) lens(f); };
 
   // ---------- Application installable + hors ligne ----------
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
