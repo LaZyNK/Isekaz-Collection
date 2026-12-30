@@ -7,8 +7,7 @@ on:
         description: "Nombre maximum de tomes à vérifier"
         required: true
         default: "6500"
-  schedule:
-    - cron: "43 1 * * *"   # toutes les nuits vers 2 h 45 (heure de Paris)
+  # plus lancée chaque nuit : Amazon (couvertures-amazon.yml) est la source des couvertures ; reste lançable à la main
 
 jobs:
   couvertures-ol:

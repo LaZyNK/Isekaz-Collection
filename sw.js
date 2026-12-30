@@ -23,7 +23,8 @@ self.addEventListener("activate", (e) => {
 });
 
 const LIB_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
-const COVER_HOSTS = ["books.google.com", "books.googleusercontent.com", "covers.openlibrary.org", "archive.org"];
+const COVER_HOSTS = ["books.google.com", "books.googleusercontent.com", "covers.openlibrary.org", "archive.org",
+  "ssl-images-amazon.com", "media-amazon.com"];
 
 // le tri est groupé : une seule fois pour une rafale d'images, au lieu de relire tout le cache à chaque image
 let trimPrevu = null;
