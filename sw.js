@@ -25,10 +25,16 @@ self.addEventListener("activate", (e) => {
 const LIB_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 const COVER_HOSTS = ["books.google.com", "books.googleusercontent.com", "covers.openlibrary.org", "archive.org"];
 
-async function trimCovers() {
-  const c = await caches.open(COVERS);
-  const keys = await c.keys();
-  for (let i = 0; i < keys.length - MAX_COVERS; i++) await c.delete(keys[i]);
+// le tri est groupé : une seule fois pour une rafale d'images, au lieu de relire tout le cache à chaque image
+let trimPrevu = null;
+function trimCovers() {
+  trimPrevu ??= new Promise((ok) => setTimeout(ok, 5000)).then(async () => {
+    trimPrevu = null;
+    const c = await caches.open(COVERS);
+    const keys = await c.keys();
+    for (let i = 0; i < keys.length - MAX_COVERS; i++) await c.delete(keys[i]);
+  });
+  return trimPrevu;
 }
 
 async function cacheFirst(req, cacheName) {

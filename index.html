@@ -1137,9 +1137,12 @@
 
   // ---------- Séries suivies ----------
   state.suivis = new Set();
-  async function chargerSuivis() {
-    const { data, error } = await avecDelai(db.from("suivis").select("serie_id"));
-    const ids = error ? (await local.get(`suivis:${state.user.id}`)) ?? [] : (data ?? []).map(r => r.serie_id);
+  async function chargerSuivis(duServeur) {
+    let ids = duServeur;
+    if (!ids) {
+      const { data, error } = await avecDelai(db.from("suivis").select("serie_id"));
+      ids = error ? (await local.get(`suivis:${state.user.id}`)) ?? [] : (data ?? []).map(r => r.serie_id);
+    }
     state.suivis = new Set(ids);
     const qs = (await local.get(`suivisQ:${state.user.id}`)) ?? {};
     for (const [sid, on] of Object.entries(qs)) on ? state.suivis.add(+sid) : state.suivis.delete(+sid);
@@ -1476,9 +1479,9 @@
     if (isOffline() || syncing) return;
     syncing = true;
     try {
-      const full = Date.now() - store.get("isekaz.catSync", 0) > 7 * 864e5; // complète une fois par semaine
+      const full = Date.now() - store.get("isekaz.catSync2", 0) > 7 * 864e5; // complète une fois par semaine
       const maxId = full ? 0 : store.get("isekaz.catMaxId", 0);
-      const cols = "id,serie_id,numero,isbn13,date_parution,prix,devise,couverture_url,titre,variante,variante_nom,contenu,photo_url";
+      const cols = "id,serie_id,numero,isbn13,date_parution,prix,devise,couverture_url,ol_maj,titre,variante,variante_nom,contenu,photo_url";
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await db.from("volumes").select(cols).gt("id", maxId).order("id").range(from, from + 999);
@@ -1499,12 +1502,13 @@
       }
       await local.set("isbnIndex", idx);
       if (rows.length) store.set("isekaz.catMaxId", Math.max(maxId, ...rows.map(v => v.id)));
-      if (full) store.set("isekaz.catSync", Date.now());
+      if (full) store.set("isekaz.catSync2", Date.now());
     } finally { syncing = false; }
   }
 
   async function prefetchForOffline() {
-    if (!state.user || isOffline()) return;
+    // une fois par jour au plus : chaque série ouverte est de toute façon gardée au moment où on la consulte
+    if (!state.user || isOffline() || Date.now() - store.get("isekaz.prefetch", 0) < 864e5) return;
     const ids = [...state.coll.keys()];
     if (!ids.length) return;
     const { data: mine, error } = await db.from("volumes").select("serie_id").in("id", ids);
@@ -1514,9 +1518,17 @@
     const par = {};
     (vols ?? []).forEach(v => (par[v.serie_id] ??= []).push(v));
     for (const [sid, vs] of Object.entries(par)) await rememberVols(sid, vs);
-    // les couvertures passent par le service worker, qui les garde
-    const covers = (vols ?? []).map(v => v.couverture_url || `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false`);
-    for (const u of covers.slice(0, 400)) { try { await fetch(u, { mode: "no-cors" }); } catch { /* tant pis */ } }
+    store.set("isekaz.prefetch", Date.now());
+    // les couvertures passent par le service worker, qui les garde : seulement les vraies images
+    // (jamais une adresse Open Library devinée) et seulement celles qui ne sont pas déjà gardées
+    if (!("caches" in window)) return;
+    const covers = [...new Set((vols ?? []).map(v => v.photo_url || v.couverture_url).filter(Boolean))].slice(0, 400);
+    const gardees = await caches.open("isekaz-v1-covers").catch(() => null);
+    for (const u of covers) {
+      if (isOffline()) break;
+      try { if (gardees && await gardees.match(u)) continue; await fetch(u, { mode: "no-cors" }); } catch { /* tant pis */ }
+      await new Promise(r => setTimeout(r, 150)); // sans saturer le réseau pendant qu'on navigue
+    }
     if (!store.get("isekaz.offlineReadyShown", false)) { store.set("isekaz.offlineReadyShown", true); say(t("offlineReady")); }
   }
 
@@ -1531,6 +1543,20 @@
       if (!data || data.length < taille) return { data: out, error: null };
     }
   }
+  // l'ancienne lecture du compte, en plusieurs requêtes : secours si demarrage() ne répond pas
+  async function compteEnDetail() {
+    const [{ data: p, error: e1 }, { data: c, error: e2 }, adm] = await Promise.all([
+      avecDelai(db.from("profiles").select("pseudo").eq("id", state.user.id).maybeSingle()),
+      avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, lu_le, volumes(serie_id)").eq("user_id", state.user.id).order("volume_id")), 20000),
+      avecDelai(db.rpc("est_admin"), 5000),
+    ]);
+    return {
+      profil: e1 ? undefined : p,
+      collection: e2 ? undefined : (c ?? []).map(({ volumes, ...r }) => ({ ...r, serie_id: volumes?.serie_id ?? null })),
+      suivis: undefined,
+      admin: adm?.error ? undefined : !!adm?.data,
+    };
+  }
   async function loadUser() {
     const res = await avecDelai(db.auth.getSession(), 4000);
     const session = res?.data?.session;
@@ -1540,18 +1566,16 @@
     state.profile = null; state.coll = new Map(); state.suivis = new Set(); state.admin = false;
     if (state.user) {
       store.set("isekaz.lastUser", { id: state.user.id });
-      const [{ data: p, error: e1 }, { data: c, error: e2 }] = await Promise.all([
-        avecDelai(db.from("profiles").select("pseudo").eq("id", state.user.id).maybeSingle()),
-        avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, lu_le, volumes(serie_id)").eq("user_id", state.user.id).order("volume_id")), 20000),
-      ]);
-      state.profile = e1 ? await local.get(`profile:${state.user.id}`) : p;
-      if (!e1 && p) await local.set(`profile:${state.user.id}`, p);
-      const rows = e2 ? (await local.get(`coll:${state.user.id}`)) ?? []
-        : (c ?? []).map(({ volumes, ...r }) => ({ ...r, serie_id: volumes?.serie_id ?? null }));
+      // tout le compte en une requête (fonction demarrage) ; requête par requête si elle ne répond pas.
+      // Une partie absente (undefined) = pas de réponse : on reprend la copie locale.
+      const d = await avecDelai(db.rpc("demarrage"), 20000);
+      const compte = !d?.error && d?.data ? d.data : await compteEnDetail();
+      state.profile = compte.profil === undefined ? await local.get(`profile:${state.user.id}`) : compte.profil;
+      if (compte.profil) await local.set(`profile:${state.user.id}`, compte.profil);
+      const rows = compte.collection ?? (await local.get(`coll:${state.user.id}`)) ?? [];
       rows.forEach(r => state.coll.set(r.volume_id, r));
-      await chargerSuivis();
-      const adm = await avecDelai(db.rpc("est_admin"), 5000);
-      state.admin = adm?.error ? store.get("isekaz.admin", false) : !!adm?.data;
+      await chargerSuivis(compte.suivis);
+      state.admin = compte.admin ?? store.get("isekaz.admin", false);
       store.set("isekaz.admin", state.admin);
       // les changements pas encore envoyés passent devant ce que dit le serveur
       Object.values(await queueGet()).forEach(o => (o.quantite === 0 && !o.souhait && !o.lu) ? state.coll.delete(o.volume_id) : state.coll.set(o.volume_id, o));
@@ -1617,7 +1641,17 @@
       $("auth").close();
     }
   });
-  db.auth.onAuthStateChange(() => { loadUser().then(render); });
+  // On ne relit le compte que s'il change vraiment (connexion, déconnexion, autre compte).
+  // Supabase prévient aussi au démarrage (INITIAL_SESSION, déjà lu par le démarrage), à chaque renouvellement
+  // du jeton (TOKEN_REFRESHED, toutes les heures) et à chaque retour sur l'onglet (SIGNED_IN du même compte) :
+  // avant, chacun de ces messages relisait profil + collection + suivis + droits.
+  let compteDemarre = false; // le démarrage lit lui-même le compte : rien à faire avant
+  db.auth.onAuthStateChange((evt, session) => {
+    if (!compteDemarre || evt === "INITIAL_SESSION" || evt === "TOKEN_REFRESHED") return;
+    const id = session?.user?.id ?? null;
+    if (evt !== "SIGNED_OUT" && id === (state.user?.id ?? null)) return;
+    setTimeout(() => loadUser().then(render), 0); // hors du rappel de Supabase, qui ne doit pas attendre de requête
+  });
 
   // ---------- Collection ----------
   async function setEntry(volumeId, patch) {
@@ -1649,7 +1683,33 @@
   }
 
   // ---------- Données ----------
+  // Catalogue des séries : on garde une copie locale et on ne demande que les séries changées depuis
+  // (colonne series.maj, tenue à jour en base) et celles supprimées (table series_supprimees).
+  // Lecture complète la première fois, puis une fois par semaine par sécurité.
+  const triSeries = (a, b) => (a.titre ?? "").localeCompare(b.titre ?? "", "en") || a.id - b.id;
+  const majMax = (rows, avant) => rows.reduce((m, x) => (x.maj && x.maj > m ? x.maj : m), avant ?? "") || null;
   async function loadSeries() {
+    const garde = (await local.get("series")) ?? [];
+    const depuis = store.get("isekaz.seriesMaj", null);
+    const complet = !garde.length || !depuis || Date.now() - store.get("isekaz.seriesFull", 0) > 7 * 864e5;
+    if (!complet && !isOffline()) {
+      // marge de 10 min : une modification encore en cours au dernier passage n'est pas perdue
+      const marge = new Date(Date.parse(depuis) - 10 * 60e3).toISOString();
+      const [ch, sup] = await Promise.all([
+        avecDelai(toutesLesLignes(() => db.from("series").select("*, volumes(count)").gte("maj", marge).order("id")), 15000),
+        avecDelai(db.from("series_supprimees").select("id").gte("le", marge), 10000)]);
+      if (!ch.error && !sup.error) {
+        const parId = new Map(garde.map(x => [x.id, x]));
+        (sup.data ?? []).forEach(r => parId.delete(r.id));
+        ch.data.forEach(x => parId.set(x.id, x));
+        state.series = [...parId.values()].sort(triSeries);
+        store.set("isekaz.seriesMaj", majMax(ch.data, depuis));
+        await local.set("series", state.series);
+        return;
+      }
+      if (netError(ch.error ?? sup.error)) { state.series = garde; return; }
+      // autre erreur (base pas encore à jour…) : lecture complète ci-dessous
+    }
     // le serveur renvoie 1000 lignes maximum par demande : on lit le catalogue par paquets
     let data = [], error = null;
     for (let from = 0; ; from += 1000) {
@@ -1658,7 +1718,12 @@
       data.push(...r.data);
       if (r.data.length < 1000) break;
     }
-    if (!error) { state.series = data; await local.set("series", data); return; }
+    if (!error) {
+      state.series = data; await local.set("series", data);
+      store.set("isekaz.seriesMaj", majMax(data, null)); // null tant que la colonne maj n'existe pas : lecture complète
+      store.set("isekaz.seriesFull", Date.now());
+      return;
+    }
     state.series = (await local.get("series")) ?? [];
     if (!netError(error)) say(t("error") + error.message);
   }
@@ -1825,7 +1890,7 @@
     if (isOffline()) return;
     const rows = [];
     for (let de = 0; ; de += 1000) {
-      const { data, error } = await db.from("volumes").select("id,serie_id,numero,isbn13,couverture_url,photo_url")
+      const { data, error } = await db.from("volumes").select("id,serie_id,numero,isbn13,couverture_url,ol_maj,photo_url")
         .eq("numero", 1).is("variante", null).order("id").range(de, de + 999);
       if (error) return;
       rows.push(...data);
@@ -1860,7 +1925,7 @@
     const pub = eds.map(e => e.public).find(Boolean);
     const tags = `<span>${esc(type)}</span>${pub ? `<span class="pub">${esc(t("publics")[pub] ?? pub)}</span>` : ""}`;
     // couverture : tome 1 de l'édition principale, sinon d'une autre édition
-    const couv = [ep, ...eds].map(e => state.couvSerie.get(e.id)).find(v => v && (v.photo_url || v.couverture_url || v.isbn13));
+    const couv = [ep, ...eds].map(e => state.couvSerie.get(e.id)).find(v => v && couvertures(v).length);
     const possede = eds.reduce((a, e) => a + (info.poss.get(e.id) ?? 0), 0);
     const suivi = eds.some(e => state.suivis.has(e.id));
     const etat = !state.user ? `<div class="ccard-etat">${t("nTomesC", n)}</div>`
@@ -2021,15 +2086,19 @@
   // Couverture d'un tome : la sienne, sinon celle d'un autre tirage du même numéro (même série), sinon Open Library.
   // Les images suivantes sont essayées une par une si la précédente n'existe pas.
   function couvertures(v, taille = "M") {
-    const ol = isbn => `https://covers.openlibrary.org/b/isbn/${isbn}-${taille}.jpg?default=false`;
     const l = [v.photo_url, v.couverture_url];
     // seulement les simples réimpressions (même dessin) : jamais une jaquette alternative, un collector ou un coffret
     const memeDessin = x => !x.variante || x.variante === "autre";
     const freres = memeDessin(v) ? (state.voisins?.get(`${v.serie_id}|${v.numero}`) ?? []).filter(x => x.id !== v.id && memeDessin(x)) : [];
     freres.forEach(x => l.push(x.photo_url, x.couverture_url));
-    if (v.isbn13) l.push(ol(v.isbn13));
-    freres.forEach(x => x.isbn13 && l.push(ol(x.isbn13)));
+    l.push(olCouv(v, taille));
+    freres.forEach(x => l.push(olCouv(x, taille)));
     return [...new Set(l.filter(Boolean))];
+  }
+  // Open Library : on ne devine l'adresse que pour un tome pas encore vérifié par la tâche de nuit (volumes.ol_maj).
+  // Après vérification, une couverture trouvée est dans couverture_url ; sinon Open Library n'en a pas (404 assuré).
+  function olCouv(v, taille = "M") {
+    return v?.isbn13 && !v.ol_maj ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-${taille}.jpg?default=false` : "";
   }
   function imgCouv(v, taille, attrs = "") {
     const [p, ...suite] = couvertures(v, taille);
@@ -2553,7 +2622,7 @@
     const zone = $("homeRel");
     zone.innerHTML = `<h3 class="section-title">${TORII}${t("homeReleases")} <button class="link" data-go="planning">${t("homeSeeAll")}</button></h3>
       <div class="strip">${rel.map(v => {
-        const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false` : "");
+        const img = v.photo_url || v.couverture_url || olCouv(v, "M");
         return `<div class="rel" data-rv="${v.id}" role="button" tabindex="0"><div class="pc">${v.numero}${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
           <span class="cd">${t("jMoins", joursAvant(v.date_parution))}</span></div>
           <b>${esc(v.series?.titre ?? "")}</b><span>${t("tome")} ${v.numero} · ${esc(fmtDate(v.date_parution))}</span></div>`; }).join("")}</div>`;
@@ -2575,7 +2644,12 @@
     return state.series.some(x => suivies.has(x.id) && cleOeuvre(x) === k && (x.langue || "fr") === (se.langue || "fr") && x.editeur === se.editeur);
   }
 
-  async function chargerPlanning() {
+  // plusieurs vues demandent le planning en même temps au démarrage : une seule requête pour toutes
+  let planningEnCours = null;
+  function chargerPlanning() {
+    return planningEnCours ??= chargerPlanningVraiment().finally(() => { planningEnCours = null; });
+  }
+  async function chargerPlanningVraiment() {
     const debut = new Date(); debut.setDate(debut.getDate() - 7);
     const fin = new Date(); fin.setDate(fin.getDate() + 150);
     if (state.planning && Date.now() - (state.planAt ?? 0) < 10 * 60e3) return state.planning;
@@ -2611,7 +2685,7 @@
       ${list.length ? [...semaines.entries()].map(([wk, vs]) => `<div class="plan-week">${wk === cetteSemaine ? t("thisWeek") : t("weekOf", fmtDate(wk))}</div>
         ${vs.map(v => {
           const se = v.series ?? {}, n = joursAvant(v.date_parution), e = state.coll.get(v.id) ?? {};
-          const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-S.jpg?default=false` : "");
+          const img = v.photo_url || v.couverture_url || olCouv(v, "S");
           return `<div class="plan-item ${estMaSerie(v, suivies) ? "mine" : ""}" data-pv="${v.id}">
             <div class="pc">${v.numero}${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</div>
             <div><b>${esc(se.titre ?? "")} — ${v.variante ? esc(v.variante_nom || t("variantes")[v.variante] || "") : `${t("tome")} ${v.numero}`}</b>
@@ -3733,7 +3807,7 @@
   function renderFiche(v) {
     const s = v.series ?? {};
     const e = state.coll.get(v.id) ?? { quantite: 0, souhait: false };
-    const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false` : "");
+    const img = v.photo_url || v.couverture_url || olCouv(v, "M");
     const photoAMoi = !!(state.user && v.photo_url?.includes(`/photos/${state.user.id}/`));
     let date = "—";
     if (v.date_parution) {
@@ -4215,6 +4289,7 @@
   applyI18n();
   await loadSeries();
   await loadUser();
+  compteDemarre = true;
   routeEnCours = false;
   appliquerRoute(routeDepart);
   verifierAlertes();
