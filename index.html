@@ -700,6 +700,9 @@
       notCached: "Cette série n'a pas encore été enregistrée sur cet appareil. Ouvre-la une fois avec du réseau pour l'avoir hors ligne.",
       offlineSearch: "La recherche chez les éditeurs a besoin du réseau. Tu peux quand même filtrer le catalogue enregistré.",
       offlineReady: "Ta collection est enregistrée sur cet appareil : elle marchera aussi sans réseau.",
+      horsLigneL: "Mode hors ligne : garder le catalogue sur cet appareil (scanner et voir sa collection sans réseau, mais plus de téléchargements)",
+      horsLigneOn: "Mode hors ligne activé : le catalogue se télécharge en arrière-plan.",
+      horsLigneOff: "Mode hors ligne désactivé.",
       showMore: n => `Voir plus (${n} autres séries)`,
       genreL: "Genre :", genresL: { Action: "Action", Adventure: "Aventure", Comedy: "Comédie", Drama: "Drame", Ecchi: "Ecchi", Fantasy: "Fantasy",
         Horror: "Horreur", "Mahou Shoujo": "Magical girl", Mecha: "Mecha", Music: "Musique", Mystery: "Mystère", Psychological: "Psychologique",
@@ -894,6 +897,9 @@
       notCached: "This series isn't saved on this device yet. Open it once while online to have it offline.",
       offlineSearch: "Searching the publishers needs a connection. You can still filter the saved catalogue.",
       offlineReady: "Your collection is saved on this device: it will work without a connection too.",
+      horsLigneL: "Offline mode: keep the catalogue on this device (scan and see your collection without a connection, but more downloads)",
+      horsLigneOn: "Offline mode on: the catalogue is downloading in the background.",
+      horsLigneOff: "Offline mode off.",
       showMore: n => `Show more (${n} more series)`,
       genreL: "Genre:", genresL: { Sports: "Sports", "Mahou Shoujo": "Magical girl", School: "School life", Ghost: "Ghosts", Vampire: "Vampires",
         "Time Manipulation": "Time travel", "Super Power": "Superpowers", Idol: "Idols" },
@@ -1474,9 +1480,13 @@
   // Avec du réseau : on enregistre toutes les séries de la collection (et leurs couvertures) pour le hors ligne.
   // Copie de TOUT le catalogue (sans les descriptions, pour rester léger) : la fiche d'un tome
   // s'ouvre même sans réseau, qu'on l'ait ou non. Complète une fois par jour, sinon seulement les nouveautés.
+  // Mode hors ligne (copie du catalogue + des séries de la collection) : au choix, dans le profil.
+  // Désactivé par défaut sur le site, activé par défaut dans l'application installée (où on scanne en magasin).
+  const horsLigne = () => store.get("isekaz.horsLigne",
+    matchMedia("(display-mode: standalone)").matches || !!navigator.standalone);
   let syncing = false;
   async function syncCatalogue() {
-    if (isOffline() || syncing) return;
+    if (!horsLigne() || isOffline() || syncing) return;
     syncing = true;
     try {
       const full = Date.now() - store.get("isekaz.catSync2", 0) > 7 * 864e5; // complète une fois par semaine
@@ -1508,7 +1518,7 @@
 
   async function prefetchForOffline() {
     // une fois par jour au plus : chaque série ouverte est de toute façon gardée au moment où on la consulte
-    if (!state.user || isOffline() || Date.now() - store.get("isekaz.prefetch", 0) < 864e5) return;
+    if (!horsLigne() || !state.user || isOffline() || Date.now() - store.get("isekaz.prefetch", 0) < 864e5) return;
     const ids = [...state.coll.keys()];
     if (!ids.length) return;
     const { data: mine, error } = await db.from("volumes").select("serie_id").in("id", ids);
@@ -2930,6 +2940,7 @@
           <button class="btn ghost" type="button" id="lienCopie" style="padding:6px 12px">${t("copier")}</button></div></div>
         <label class="switch"><input type="checkbox" id="pPublic" ${p.public ? "checked" : ""}> ${t("profPublic")}</label>
         <label class="switch"><input type="checkbox" id="pAdulte" ${state.adulte ? "checked" : ""}> ${t("adulteL")}</label>
+        <label class="switch"><input type="checkbox" id="pHorsLigne" ${horsLigne() ? "checked" : ""}> ${t("horsLigneL")}</label>
         <label>${t("profBio")}<br><textarea id="pBio" maxlength="500" style="width:100%">${esc(p.bio ?? "")}</textarea></label>
         <p class="md-aide">${t("mdAide")}</p>
         <div><b>${t("titreL")}</b><div class="titres-choix" style="margin-top:6px">
@@ -2959,6 +2970,13 @@
       state.profile = { ...p, ...maj }; local.set(`profile:${state.user.id}`, state.profile); say(t("profSaved")); renderAccount(); renderProfil();
     };
     $("impOpen").onclick = ouvrirImport;
+    // réglage de l'appareil (pas du compte) : pris en compte tout de suite, sans « Enregistrer »
+    $("pHorsLigne").onchange = e => {
+      store.set("isekaz.horsLigne", e.target.checked);
+      if (!e.target.checked) return say(t("horsLigneOff"));
+      say(t("horsLigneOn")); store.set("isekaz.prefetch", 0);
+      syncCatalogue().then(prefetchForOffline);
+    };
     compteur($("pBio"), 500); compteur($("pPseudo"), 24);
     app.querySelectorAll("[data-res]").forEach(i => compteur(i, 80));
     $("lienCopie").onclick = async () => { try { await navigator.clipboard.writeText($("lienTxt").textContent); say(t("profCopied")); } catch { /* refusé */ } };
