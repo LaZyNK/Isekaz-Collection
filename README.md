@@ -4,6 +4,7 @@ Site de collectionneur manga : catalogue des séries réelles avec les ISBN de c
 
 - **Site** : `index.html` (GitHub Pages), lit la base Supabase en lecture seule.
 - **Base** : Supabase, projet `isekai-collection` (tables `series` et `volumes`, voir `supabase/schema.sql`).
+- **Couvertures** : chaque nuit, `scripts/couvertures_amazon.py` (workflow « Couvertures (Amazon) ») récupère l'image Amazon de chaque tome à partir de son ISBN, gratuitement et sans quota, en commençant par les tomes des membres. Google Books ne sert plus qu'aux tomes qu'Amazon n'a pas (ISBN en 979, sans ISBN) et aux dates, prix et résumés.
 - **Recherche à la volée** : `supabase/functions/recherche` (fonction Supabase). Si une série ou un ISBN n'est pas encore dans la base, elle le cherche sur Google Books / Open Library et l'ajoute pour tout le monde.
 - **International** : chaque série a la langue de son édition (FR, EN, DE…) ; le site propose un filtre par langue d'édition et l'interface existe en français et en anglais (`I18N` dans `index.html` pour ajouter une langue).
 - **Scanner et fiche produit** : bouton rond en bas à droite. Caméra (détecteur intégré du navigateur, ou ZXing sur iPhone) ou saisie de l'ISBN. La fiche montre titre, éditeur, ISBN, date (avec compte à rebours si pas encore sorti), prix, description et les boutons collection / doubles / souhaits. Sans réseau, un ISBN inconnu est gardé « à identifier » puis traité au retour du réseau.

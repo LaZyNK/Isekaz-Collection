@@ -301,3 +301,23 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke execute on function public.demarrage() from public, anon;
 grant execute on function public.demarrage() to authenticated;
+
+-- ===== Couvertures Amazon (migration « couvertures_amazon ») : la source principale des couvertures =====
+-- scripts/couvertures_amazon.py (chaque nuit) teste l'image Amazon de chaque tome en 978 et la garde si elle existe,
+-- à la place de celle de Google / Open Library. amz_maj : tome déjà testé (trouvé ou non).
+alter table public.volumes add column if not exists amz_maj timestamptz;
+
+create or replace function public.volumes_pour_amazon(limite integer default 8000)
+returns table (id bigint, isbn13 text, membres bigint, a_image boolean)
+language sql stable security definer set search_path = '' as $$
+  select v.id, v.isbn13, count(c.user_id) as membres, v.couverture_url is not null as a_image
+  from public.volumes v
+  left join public.collection c on c.volume_id = v.id and (c.quantite > 0 or c.souhait)
+  where v.isbn13 like '978%' and v.photo_url is null and v.amz_maj is null
+    and (v.couverture_url is null or v.couverture_url not like '%amazon.com%')
+  group by v.id
+  order by count(c.user_id) desc, (v.couverture_url is null) desc, v.id desc
+  limit least(greatest(limite, 1), 20000);
+$$;
+revoke execute on function public.volumes_pour_amazon(integer) from public, anon, authenticated;
+grant execute on function public.volumes_pour_amazon(integer) to service_role;

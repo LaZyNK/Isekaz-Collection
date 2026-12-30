@@ -1,0 +1,27 @@
+name: Couvertures (Amazon)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Nombre maximum de tomes à tester"
+        required: true
+        default: "8000"
+  schedule:
+    - cron: "23 2 * * *"   # toutes les nuits vers 3 h 20 (heure de Paris)
+
+jobs:
+  couvertures-amazon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Couvertures Amazon
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/couvertures_amazon.py --max "${{ inputs.max || '8000' }}"

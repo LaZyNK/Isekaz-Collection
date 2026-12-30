@@ -4113,7 +4113,7 @@
           redresser(res, 600, 900);
           await envoyerPhotoTome(v, await new Promise(ok => res.toBlob(ok, "image/jpeg", 0.86)));
           dlg.close(); say(t("photoDone")); renderFiche(v);
-          if (state.view === "oeuvre" || state.view === "serie") render();
+          render(); // la page derrière la fiche (série, Ma collection, souhaits…) montre aussi la nouvelle image
         } catch (x) { $("couvOk").disabled = false; $("couvEtat").textContent = x?.message ?? String(x); }
       };
       dessiner();
