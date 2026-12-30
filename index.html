@@ -1626,7 +1626,17 @@
       $("auth").close();
     }
   });
-  db.auth.onAuthStateChange(() => { loadUser().then(render); });
+  // On ne relit le compte que s'il change vraiment (connexion, déconnexion, autre compte).
+  // Supabase prévient aussi au démarrage (INITIAL_SESSION, déjà lu par le démarrage), à chaque renouvellement
+  // du jeton (TOKEN_REFRESHED, toutes les heures) et à chaque retour sur l'onglet (SIGNED_IN du même compte) :
+  // avant, chacun de ces messages relisait profil + collection + suivis + droits.
+  let compteDemarre = false; // le démarrage lit lui-même le compte : rien à faire avant
+  db.auth.onAuthStateChange((evt, session) => {
+    if (!compteDemarre || evt === "INITIAL_SESSION" || evt === "TOKEN_REFRESHED") return;
+    const id = session?.user?.id ?? null;
+    if (evt !== "SIGNED_OUT" && id === (state.user?.id ?? null)) return;
+    setTimeout(() => loadUser().then(render), 0); // hors du rappel de Supabase, qui ne doit pas attendre de requête
+  });
 
   // ---------- Collection ----------
   async function setEntry(volumeId, patch) {
@@ -2588,7 +2598,12 @@
     return state.series.some(x => suivies.has(x.id) && cleOeuvre(x) === k && (x.langue || "fr") === (se.langue || "fr") && x.editeur === se.editeur);
   }
 
-  async function chargerPlanning() {
+  // plusieurs vues demandent le planning en même temps au démarrage : une seule requête pour toutes
+  let planningEnCours = null;
+  function chargerPlanning() {
+    return planningEnCours ??= chargerPlanningVraiment().finally(() => { planningEnCours = null; });
+  }
+  async function chargerPlanningVraiment() {
     const debut = new Date(); debut.setDate(debut.getDate() - 7);
     const fin = new Date(); fin.setDate(fin.getDate() + 150);
     if (state.planning && Date.now() - (state.planAt ?? 0) < 10 * 60e3) return state.planning;
@@ -4228,6 +4243,7 @@
   applyI18n();
   await loadSeries();
   await loadUser();
+  compteDemarre = true;
   routeEnCours = false;
   appliquerRoute(routeDepart);
   verifierAlertes();
