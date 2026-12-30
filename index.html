@@ -1273,8 +1273,58 @@
     if (data) await rememberVols(id, data);
     return data ?? [];
   }
-  // Favori à cliquer sur sa page Mangacollec : copie SA collection (ISBN + série, édition, numéro) pour l'import Isekaz
-  const FAVORI_MC = "javascript:" + encodeURIComponent("(async () => { let t = [...document.scripts].map(s => s.textContent).find(x => x.includes(\"DATA_STORE\") && x.includes(\"publicCollection\")); const m = location.pathname.match(/^\\/user\\/([^/]+)/); if (!t && m) { try { t = await (await fetch(`/user/${m[1]}/collection`, { credentials: \"omit\" })).text(); } catch (x) { t = \"\"; } } if (!t || !t.includes(\"DATA_STORE\")) { alert(\"Isekaz : ouvre ta page de collection publique (mangacollec.com/user/TON_PSEUDO/collection), puis r\u00e9essaie.\"); return; } let i = t.indexOf(\"{\", t.indexOf(\"DATA_STORE\")), p = 0, q = false, e = false, j = i; for (; j < t.length; j++) { const c = t[j]; if (q) { if (e) e = false; else if (c === \"\\\\\") e = true; else if (c === '\"') q = false; } else if (c === '\"') q = true; else if (c === \"{\") p++; else if (c === \"}\" && !--p) break; } const d = JSON.parse(t.slice(i, j + 1)), V = d.volumes?.data ?? {}, E = d.editions?.data ?? {}, S = d.series?.data ?? {}, P = d.publishers?.data ?? {}; const pc = Object.values(d.publicCollection ?? {})[0], pos = pc?.[0]?.[1]; const ids = Array.isArray(pos) && pos.length ? pos.map(x => x.volume_id) : Object.keys(V); const tomes = ids.map(id => V[id]).filter(v => v).map(v => { const ed = E[v.edition_id] ?? {}, se = S[ed.series_id] ?? {}; return { isbn: v.isbn ?? \"\", serie: se.title ?? \"\", edition: ed.title ?? \"\", editeur: P[ed.publisher_id]?.title ?? \"\", numero: v.number, titre: v.title ?? \"\" }; }); const txt = JSON.stringify({ source: \"mangacollec\", tomes }); const url = URL.createObjectURL(new Blob([txt], { type: \"application/json\" })); const lien = Object.assign(document.createElement(\"a\"), { href: url, download: \"isekaz-mangacollec.json\" }); document.body.append(lien); lien.click(); lien.remove(); try { await navigator.clipboard.writeText(txt); } catch (x) { /* pas grave : il y a le fichier */ } alert(`Isekaz : ${tomes.length} tomes export\u00e9s dans le fichier \u00ab isekaz-mangacollec.json \u00bb (dossier T\u00e9l\u00e9chargements). Sur Isekaz : Importer ma collection \u2192 Choisir un fichier.`); })();");
+  // Favori à cliquer sur sa page Mangacollec : copie SA collection (ISBN + série, édition, numéro) pour l'import Isekaz.
+  // Mangacollec ne met plus les données dans la page (fin 2026) : comme leur site, on demande un jeton de session
+  // (POST /session/app, avec les cookies : connecté ou non) puis la collection à leur API
+  // (/v2/user/<pseudo>/collection, ou /v2/users/me/collection sur sa page privée « /collection »).
+  // L'ancienne lecture (bloc DATA_STORE dans la page) reste en secours.
+  // Cette fonction tourne sur mangacollec.com, pas ici : elle ne doit rien utiliser d'Isekaz.
+  async function favoriMangacollec() {
+    const API = "https://api.mangacollec.com";
+    const liste = x => Array.isArray(x) ? x : Object.values(x?.data ?? x ?? {});
+    const parId = x => Object.fromEntries(liste(x).map(o => [o.id, o]));
+    const convertir = (d, ids) => {
+      const V = parId(d.volumes), E = parId(d.editions), S = parId(d.series), P = parId(d.publishers);
+      return (ids ?? Object.keys(V)).map(id => V[id]).filter(Boolean).map(v => {
+        const ed = E[v.edition_id] ?? {}, se = S[ed.series_id] ?? {};
+        return { isbn: v.isbn ?? "", serie: se.title ?? "", edition: ed.title ?? "", editeur: P[ed.publisher_id]?.title ?? "", numero: v.number, titre: v.title ?? "" };
+      });
+    };
+    const viaApi = async () => {
+      let entetes = { Accept: "application/json", "X-App-Version": "2.23.0", "X-App-Build-Number": "134", "X-System-Name": "Web", "X-System-Version": "1.0.0" };
+      try { entetes = { ...entetes, ...JSON.parse(document.getElementById("boot-requests")?.textContent ?? "{}").headers }; } catch (x) { /* valeurs par défaut */ }
+      const r1 = await fetch(`${API}/session/app`, { method: "POST", credentials: "include",
+        headers: { ...entetes, "Content-Type": "application/json" }, body: JSON.stringify({ client: "web" }) });
+      if (!r1.ok) throw new Error(`session ${r1.status}`);
+      const jeton = (await r1.json()).access_token;
+      const m = location.pathname.match(/^\/user\/([^/]+)/);
+      const chemin = m ? `/v2/user/${m[1]}/collection` : "/v2/users/me/collection";
+      const r2 = await fetch(API + chemin, { headers: { ...entetes, Authorization: `Bearer ${jeton}` } });
+      if (!r2.ok) throw new Error(`collection ${r2.status}`);
+      const d = await r2.json(), pos = liste(d.possessions).map(p => p.volume_id);
+      return convertir(d, pos.length ? pos : null);
+    };
+    const viaPage = () => {
+      const t = [...document.scripts].map(x => x.textContent).find(x => x.includes("DATA_STORE"));
+      if (!t) return null;
+      let i = t.indexOf("{", t.indexOf("DATA_STORE")), p = 0, q = false, e = false, j = i;
+      for (; j < t.length; j++) { const c = t[j]; if (q) { if (e) e = false; else if (c === "\\") e = true; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === "{") p++; else if (c === "}" && !--p) break; }
+      const d = JSON.parse(t.slice(i, j + 1)), pos = Object.values(d.publicCollection ?? {})[0]?.[0]?.[1];
+      return convertir(d, Array.isArray(pos) && pos.length ? pos.map(x => x.volume_id) : null);
+    };
+    if (!/mangacollec\.com$/.test(location.hostname)) { alert("Isekaz : ouvre ta collection sur mangacollec.com, puis clique sur ce favori."); return; }
+    let tomes = null, err = "";
+    try { tomes = await viaApi(); } catch (x) { err = x.message; }
+    if (!tomes?.length) { try { tomes = viaPage() ?? tomes; } catch (x) { /* rien de plus */ } }
+    if (!tomes?.length) { alert(`Isekaz : impossible de lire la collection${err ? ` (${err})` : ""}. Ouvre ta page « Collection » (ou mangacollec.com/user/TON_PSEUDO/collection), vérifie qu'elle est publique, puis réessaie.`); return; }
+    const txt = JSON.stringify({ source: "mangacollec", tomes });
+    const url = URL.createObjectURL(new Blob([txt], { type: "application/json" }));
+    const lien = Object.assign(document.createElement("a"), { href: url, download: "isekaz-mangacollec.json" });
+    document.body.append(lien); lien.click(); lien.remove();
+    try { await navigator.clipboard.writeText(txt); } catch (x) { /* pas grave : il y a le fichier */ }
+    alert(`Isekaz : ${tomes.length} tomes exportés dans le fichier « isekaz-mangacollec.json » (dossier Téléchargements). Sur Isekaz : Importer ma collection → Choisir un fichier.`);
+  }
+  const FAVORI_MC = "javascript:" + encodeURIComponent(`(${favoriMangacollec.toString()})();`);
 
   function ouvrirImport() {
     if (!state.user) { openAuth("login"); return; }
