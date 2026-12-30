@@ -1137,9 +1137,12 @@
 
   // ---------- Séries suivies ----------
   state.suivis = new Set();
-  async function chargerSuivis() {
-    const { data, error } = await avecDelai(db.from("suivis").select("serie_id"));
-    const ids = error ? (await local.get(`suivis:${state.user.id}`)) ?? [] : (data ?? []).map(r => r.serie_id);
+  async function chargerSuivis(duServeur) {
+    let ids = duServeur;
+    if (!ids) {
+      const { data, error } = await avecDelai(db.from("suivis").select("serie_id"));
+      ids = error ? (await local.get(`suivis:${state.user.id}`)) ?? [] : (data ?? []).map(r => r.serie_id);
+    }
     state.suivis = new Set(ids);
     const qs = (await local.get(`suivisQ:${state.user.id}`)) ?? {};
     for (const [sid, on] of Object.entries(qs)) on ? state.suivis.add(+sid) : state.suivis.delete(+sid);
@@ -1540,6 +1543,20 @@
       if (!data || data.length < taille) return { data: out, error: null };
     }
   }
+  // l'ancienne lecture du compte, en plusieurs requêtes : secours si demarrage() ne répond pas
+  async function compteEnDetail() {
+    const [{ data: p, error: e1 }, { data: c, error: e2 }, adm] = await Promise.all([
+      avecDelai(db.from("profiles").select("pseudo").eq("id", state.user.id).maybeSingle()),
+      avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, lu_le, volumes(serie_id)").eq("user_id", state.user.id).order("volume_id")), 20000),
+      avecDelai(db.rpc("est_admin"), 5000),
+    ]);
+    return {
+      profil: e1 ? undefined : p,
+      collection: e2 ? undefined : (c ?? []).map(({ volumes, ...r }) => ({ ...r, serie_id: volumes?.serie_id ?? null })),
+      suivis: undefined,
+      admin: adm?.error ? undefined : !!adm?.data,
+    };
+  }
   async function loadUser() {
     const res = await avecDelai(db.auth.getSession(), 4000);
     const session = res?.data?.session;
@@ -1549,18 +1566,16 @@
     state.profile = null; state.coll = new Map(); state.suivis = new Set(); state.admin = false;
     if (state.user) {
       store.set("isekaz.lastUser", { id: state.user.id });
-      const [{ data: p, error: e1 }, { data: c, error: e2 }] = await Promise.all([
-        avecDelai(db.from("profiles").select("pseudo").eq("id", state.user.id).maybeSingle()),
-        avecDelai(toutesLesLignes(() => db.from("collection").select("volume_id, quantite, souhait, lu, lu_le, volumes(serie_id)").eq("user_id", state.user.id).order("volume_id")), 20000),
-      ]);
-      state.profile = e1 ? await local.get(`profile:${state.user.id}`) : p;
-      if (!e1 && p) await local.set(`profile:${state.user.id}`, p);
-      const rows = e2 ? (await local.get(`coll:${state.user.id}`)) ?? []
-        : (c ?? []).map(({ volumes, ...r }) => ({ ...r, serie_id: volumes?.serie_id ?? null }));
+      // tout le compte en une requête (fonction demarrage) ; requête par requête si elle ne répond pas.
+      // Une partie absente (undefined) = pas de réponse : on reprend la copie locale.
+      const d = await avecDelai(db.rpc("demarrage"), 20000);
+      const compte = !d?.error && d?.data ? d.data : await compteEnDetail();
+      state.profile = compte.profil === undefined ? await local.get(`profile:${state.user.id}`) : compte.profil;
+      if (compte.profil) await local.set(`profile:${state.user.id}`, compte.profil);
+      const rows = compte.collection ?? (await local.get(`coll:${state.user.id}`)) ?? [];
       rows.forEach(r => state.coll.set(r.volume_id, r));
-      await chargerSuivis();
-      const adm = await avecDelai(db.rpc("est_admin"), 5000);
-      state.admin = adm?.error ? store.get("isekaz.admin", false) : !!adm?.data;
+      await chargerSuivis(compte.suivis);
+      state.admin = compte.admin ?? store.get("isekaz.admin", false);
       store.set("isekaz.admin", state.admin);
       // les changements pas encore envoyés passent devant ce que dit le serveur
       Object.values(await queueGet()).forEach(o => (o.quantite === 0 && !o.souhait && !o.lu) ? state.coll.delete(o.volume_id) : state.coll.set(o.volume_id, o));
@@ -1668,7 +1683,33 @@
   }
 
   // ---------- Données ----------
+  // Catalogue des séries : on garde une copie locale et on ne demande que les séries changées depuis
+  // (colonne series.maj, tenue à jour en base) et celles supprimées (table series_supprimees).
+  // Lecture complète la première fois, puis une fois par semaine par sécurité.
+  const triSeries = (a, b) => (a.titre ?? "").localeCompare(b.titre ?? "", "en") || a.id - b.id;
+  const majMax = (rows, avant) => rows.reduce((m, x) => (x.maj && x.maj > m ? x.maj : m), avant ?? "") || null;
   async function loadSeries() {
+    const garde = (await local.get("series")) ?? [];
+    const depuis = store.get("isekaz.seriesMaj", null);
+    const complet = !garde.length || !depuis || Date.now() - store.get("isekaz.seriesFull", 0) > 7 * 864e5;
+    if (!complet && !isOffline()) {
+      // marge de 10 min : une modification encore en cours au dernier passage n'est pas perdue
+      const marge = new Date(Date.parse(depuis) - 10 * 60e3).toISOString();
+      const [ch, sup] = await Promise.all([
+        avecDelai(toutesLesLignes(() => db.from("series").select("*, volumes(count)").gte("maj", marge).order("id")), 15000),
+        avecDelai(db.from("series_supprimees").select("id").gte("le", marge), 10000)]);
+      if (!ch.error && !sup.error) {
+        const parId = new Map(garde.map(x => [x.id, x]));
+        (sup.data ?? []).forEach(r => parId.delete(r.id));
+        ch.data.forEach(x => parId.set(x.id, x));
+        state.series = [...parId.values()].sort(triSeries);
+        store.set("isekaz.seriesMaj", majMax(ch.data, depuis));
+        await local.set("series", state.series);
+        return;
+      }
+      if (netError(ch.error ?? sup.error)) { state.series = garde; return; }
+      // autre erreur (base pas encore à jour…) : lecture complète ci-dessous
+    }
     // le serveur renvoie 1000 lignes maximum par demande : on lit le catalogue par paquets
     let data = [], error = null;
     for (let from = 0; ; from += 1000) {
@@ -1677,7 +1718,12 @@
       data.push(...r.data);
       if (r.data.length < 1000) break;
     }
-    if (!error) { state.series = data; await local.set("series", data); return; }
+    if (!error) {
+      state.series = data; await local.set("series", data);
+      store.set("isekaz.seriesMaj", majMax(data, null)); // null tant que la colonne maj n'existe pas : lecture complète
+      store.set("isekaz.seriesFull", Date.now());
+      return;
+    }
     state.series = (await local.get("series")) ?? [];
     if (!netError(error)) say(t("error") + error.message);
   }

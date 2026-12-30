@@ -227,3 +227,77 @@ create table if not exists public.lens_usage (user_id uuid not null references a
 -- Couvertures Open Library (scripts/couvertures_ol.py, chaque nuit) : volumes.ol_maj = déjà demandé une fois
 alter table public.volumes add column if not exists ol_maj timestamptz;
 -- volumes_sans_image_ol(limite) : serveur seulement, tomes possédés/souhaités d'abord
+
+-- ===== Moins de requêtes (migration « demarrage_et_series_maj ») =====
+-- series.maj : date de dernière modification visible d'une série (ou de son nombre de tomes).
+-- Le site garde une copie du catalogue et ne redemande que les séries changées depuis sa dernière visite.
+-- Les colonnes de suivi des tâches de nuit (*_maj) ne comptent pas : sinon tout le catalogue changerait chaque nuit.
+alter table public.series add column if not exists maj timestamptz not null default now();
+create index if not exists series_maj_idx on public.series (maj);
+
+create or replace function public.series_toucher() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (to_jsonb(new) - array['maj','genres_maj','titres_maj','couv_maj','trous_maj','vo_maj'])
+     is distinct from (to_jsonb(old) - array['maj','genres_maj','titres_maj','couv_maj','trous_maj','vo_maj']) then
+    new.maj := now();
+  else
+    new.maj := old.maj;
+  end if;
+  return new;
+end $$;
+create trigger series_maj before update on public.series
+  for each row execute function public.series_toucher();
+
+-- un tome ajouté ou retiré change le nombre de tomes affiché : la série compte comme modifiée
+create or replace function public.series_toucher_par_volumes() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.series s set maj = now() where s.id in (select distinct serie_id from nouveaux);
+  else
+    update public.series s set maj = now() where s.id in (select distinct serie_id from anciens);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.series_toucher_par_volumes() from public, anon, authenticated;
+create trigger volumes_maj_serie_ins after insert on public.volumes
+  referencing new table as nouveaux for each statement execute function public.series_toucher_par_volumes();
+create trigger volumes_maj_serie_del after delete on public.volumes
+  referencing old table as anciens for each statement execute function public.series_toucher_par_volumes();
+
+-- séries supprimées (fusion de doublons…) : pour les retirer des copies locales
+create table if not exists public.series_supprimees (
+  id bigint primary key,
+  le timestamptz not null default now()
+);
+create index if not exists series_supprimees_le_idx on public.series_supprimees (le);
+alter table public.series_supprimees enable row level security;
+create policy "lecture publique series_supprimees" on public.series_supprimees for select using (true);
+create or replace function public.series_noter_suppression() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.series_supprimees (id) select id from anciens
+    on conflict (id) do update set le = now();
+  return null;
+end $$;
+revoke execute on function public.series_noter_suppression() from public, anon, authenticated;
+create trigger series_suppression after delete on public.series
+  referencing old table as anciens for each statement execute function public.series_noter_suppression();
+
+-- tout le compte du membre connecté en une requête (profil, collection, séries suivies, droits)
+create or replace function public.demarrage() returns json
+language sql stable security invoker set search_path = '' as $$
+  select json_build_object(
+    'profil', (select json_build_object('pseudo', p.pseudo) from public.profiles p where p.id = (select auth.uid())),
+    'collection', coalesce((
+      select json_agg(json_build_object('volume_id', c.volume_id, 'quantite', c.quantite, 'souhait', c.souhait,
+                                        'lu', c.lu, 'lu_le', c.lu_le, 'serie_id', v.serie_id) order by c.volume_id)
+      from public.collection c join public.volumes v on v.id = c.volume_id
+      where c.user_id = (select auth.uid())), '[]'::json),
+    'suivis', coalesce((select json_agg(s.serie_id) from public.suivis s where s.user_id = (select auth.uid())), '[]'::json),
+    'admin', public.est_admin())
+  where (select auth.uid()) is not null;
+$$;
+revoke execute on function public.demarrage() from public, anon;
+grant execute on function public.demarrage() to authenticated;
