@@ -1519,16 +1519,8 @@
     (vols ?? []).forEach(v => (par[v.serie_id] ??= []).push(v));
     for (const [sid, vs] of Object.entries(par)) await rememberVols(sid, vs);
     store.set("isekaz.prefetch", Date.now());
-    // les couvertures passent par le service worker, qui les garde : seulement les vraies images
-    // (jamais une adresse Open Library devinée) et seulement celles qui ne sont pas déjà gardées
-    if (!("caches" in window)) return;
-    const covers = [...new Set((vols ?? []).map(v => v.photo_url || v.couverture_url).filter(Boolean))].slice(0, 400);
-    const gardees = await caches.open("isekaz-v1-covers").catch(() => null);
-    for (const u of covers) {
-      if (isOffline()) break;
-      try { if (gardees && await gardees.match(u)) continue; await fetch(u, { mode: "no-cors" }); } catch { /* tant pis */ }
-      await new Promise(r => setTimeout(r, 150)); // sans saturer le réseau pendant qu'on navigue
-    }
+    // Les couvertures ne sont plus préchargées : le service worker garde déjà chaque couverture affichée,
+    // et précharger une grosse collection (des centaines d'images, cache limité à 800) se refaisait sans fin.
     if (!store.get("isekaz.offlineReadyShown", false)) { store.set("isekaz.offlineReadyShown", true); say(t("offlineReady")); }
   }
 
@@ -2086,17 +2078,19 @@
   // Couverture d'un tome : la sienne, sinon celle d'un autre tirage du même numéro (même série), sinon Open Library.
   // Les images suivantes sont essayées une par une si la précédente n'existe pas.
   function couvertures(v, taille = "M") {
-    const l = [v.photo_url, v.couverture_url];
+    const l = [v.photo_url, olTaille(v.couverture_url, taille)];
     // seulement les simples réimpressions (même dessin) : jamais une jaquette alternative, un collector ou un coffret
     const memeDessin = x => !x.variante || x.variante === "autre";
     const freres = memeDessin(v) ? (state.voisins?.get(`${v.serie_id}|${v.numero}`) ?? []).filter(x => x.id !== v.id && memeDessin(x)) : [];
-    freres.forEach(x => l.push(x.photo_url, x.couverture_url));
+    freres.forEach(x => l.push(x.photo_url, olTaille(x.couverture_url, taille)));
     l.push(olCouv(v, taille));
     freres.forEach(x => l.push(olCouv(x, taille)));
     return [...new Set(l.filter(Boolean))];
   }
   // Open Library : on ne devine l'adresse que pour un tome pas encore vérifié par la tâche de nuit (volumes.ol_maj).
   // Après vérification, une couverture trouvée est dans couverture_url ; sinon Open Library n'en a pas (404 assuré).
+  // la tâche de nuit enregistre la grande image Open Library (-L, plusieurs centaines de Ko) : en vignette on prend -M ou -S
+  const olTaille = (u, taille) => u?.startsWith("https://covers.openlibrary.org/") && taille !== "L" ? u.replace(/-L\.jpg$/, `-${taille}.jpg`) : u;
   function olCouv(v, taille = "M") {
     return v?.isbn13 && !v.ol_maj ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-${taille}.jpg?default=false` : "";
   }
