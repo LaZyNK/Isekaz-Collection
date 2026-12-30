@@ -1476,9 +1476,9 @@
     if (isOffline() || syncing) return;
     syncing = true;
     try {
-      const full = Date.now() - store.get("isekaz.catSync", 0) > 7 * 864e5; // complète une fois par semaine
+      const full = Date.now() - store.get("isekaz.catSync2", 0) > 7 * 864e5; // complète une fois par semaine
       const maxId = full ? 0 : store.get("isekaz.catMaxId", 0);
-      const cols = "id,serie_id,numero,isbn13,date_parution,prix,devise,couverture_url,titre,variante,variante_nom,contenu,photo_url";
+      const cols = "id,serie_id,numero,isbn13,date_parution,prix,devise,couverture_url,ol_maj,titre,variante,variante_nom,contenu,photo_url";
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await db.from("volumes").select(cols).gt("id", maxId).order("id").range(from, from + 999);
@@ -1499,12 +1499,13 @@
       }
       await local.set("isbnIndex", idx);
       if (rows.length) store.set("isekaz.catMaxId", Math.max(maxId, ...rows.map(v => v.id)));
-      if (full) store.set("isekaz.catSync", Date.now());
+      if (full) store.set("isekaz.catSync2", Date.now());
     } finally { syncing = false; }
   }
 
   async function prefetchForOffline() {
-    if (!state.user || isOffline()) return;
+    // une fois par jour au plus : chaque série ouverte est de toute façon gardée au moment où on la consulte
+    if (!state.user || isOffline() || Date.now() - store.get("isekaz.prefetch", 0) < 864e5) return;
     const ids = [...state.coll.keys()];
     if (!ids.length) return;
     const { data: mine, error } = await db.from("volumes").select("serie_id").in("id", ids);
@@ -1514,9 +1515,17 @@
     const par = {};
     (vols ?? []).forEach(v => (par[v.serie_id] ??= []).push(v));
     for (const [sid, vs] of Object.entries(par)) await rememberVols(sid, vs);
-    // les couvertures passent par le service worker, qui les garde
-    const covers = (vols ?? []).map(v => v.couverture_url || `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false`);
-    for (const u of covers.slice(0, 400)) { try { await fetch(u, { mode: "no-cors" }); } catch { /* tant pis */ } }
+    store.set("isekaz.prefetch", Date.now());
+    // les couvertures passent par le service worker, qui les garde : seulement les vraies images
+    // (jamais une adresse Open Library devinée) et seulement celles qui ne sont pas déjà gardées
+    if (!("caches" in window)) return;
+    const covers = [...new Set((vols ?? []).map(v => v.photo_url || v.couverture_url).filter(Boolean))].slice(0, 400);
+    const gardees = await caches.open("isekaz-v1-covers").catch(() => null);
+    for (const u of covers) {
+      if (isOffline()) break;
+      try { if (gardees && await gardees.match(u)) continue; await fetch(u, { mode: "no-cors" }); } catch { /* tant pis */ }
+      await new Promise(r => setTimeout(r, 150)); // sans saturer le réseau pendant qu'on navigue
+    }
     if (!store.get("isekaz.offlineReadyShown", false)) { store.set("isekaz.offlineReadyShown", true); say(t("offlineReady")); }
   }
 
@@ -1825,7 +1834,7 @@
     if (isOffline()) return;
     const rows = [];
     for (let de = 0; ; de += 1000) {
-      const { data, error } = await db.from("volumes").select("id,serie_id,numero,isbn13,couverture_url,photo_url")
+      const { data, error } = await db.from("volumes").select("id,serie_id,numero,isbn13,couverture_url,ol_maj,photo_url")
         .eq("numero", 1).is("variante", null).order("id").range(de, de + 999);
       if (error) return;
       rows.push(...data);
@@ -1860,7 +1869,7 @@
     const pub = eds.map(e => e.public).find(Boolean);
     const tags = `<span>${esc(type)}</span>${pub ? `<span class="pub">${esc(t("publics")[pub] ?? pub)}</span>` : ""}`;
     // couverture : tome 1 de l'édition principale, sinon d'une autre édition
-    const couv = [ep, ...eds].map(e => state.couvSerie.get(e.id)).find(v => v && (v.photo_url || v.couverture_url || v.isbn13));
+    const couv = [ep, ...eds].map(e => state.couvSerie.get(e.id)).find(v => v && couvertures(v).length);
     const possede = eds.reduce((a, e) => a + (info.poss.get(e.id) ?? 0), 0);
     const suivi = eds.some(e => state.suivis.has(e.id));
     const etat = !state.user ? `<div class="ccard-etat">${t("nTomesC", n)}</div>`
@@ -2021,15 +2030,19 @@
   // Couverture d'un tome : la sienne, sinon celle d'un autre tirage du même numéro (même série), sinon Open Library.
   // Les images suivantes sont essayées une par une si la précédente n'existe pas.
   function couvertures(v, taille = "M") {
-    const ol = isbn => `https://covers.openlibrary.org/b/isbn/${isbn}-${taille}.jpg?default=false`;
     const l = [v.photo_url, v.couverture_url];
     // seulement les simples réimpressions (même dessin) : jamais une jaquette alternative, un collector ou un coffret
     const memeDessin = x => !x.variante || x.variante === "autre";
     const freres = memeDessin(v) ? (state.voisins?.get(`${v.serie_id}|${v.numero}`) ?? []).filter(x => x.id !== v.id && memeDessin(x)) : [];
     freres.forEach(x => l.push(x.photo_url, x.couverture_url));
-    if (v.isbn13) l.push(ol(v.isbn13));
-    freres.forEach(x => x.isbn13 && l.push(ol(x.isbn13)));
+    l.push(olCouv(v, taille));
+    freres.forEach(x => l.push(olCouv(x, taille)));
     return [...new Set(l.filter(Boolean))];
+  }
+  // Open Library : on ne devine l'adresse que pour un tome pas encore vérifié par la tâche de nuit (volumes.ol_maj).
+  // Après vérification, une couverture trouvée est dans couverture_url ; sinon Open Library n'en a pas (404 assuré).
+  function olCouv(v, taille = "M") {
+    return v?.isbn13 && !v.ol_maj ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-${taille}.jpg?default=false` : "";
   }
   function imgCouv(v, taille, attrs = "") {
     const [p, ...suite] = couvertures(v, taille);
@@ -2553,7 +2566,7 @@
     const zone = $("homeRel");
     zone.innerHTML = `<h3 class="section-title">${TORII}${t("homeReleases")} <button class="link" data-go="planning">${t("homeSeeAll")}</button></h3>
       <div class="strip">${rel.map(v => {
-        const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false` : "");
+        const img = v.photo_url || v.couverture_url || olCouv(v, "M");
         return `<div class="rel" data-rv="${v.id}" role="button" tabindex="0"><div class="pc">${v.numero}${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
           <span class="cd">${t("jMoins", joursAvant(v.date_parution))}</span></div>
           <b>${esc(v.series?.titre ?? "")}</b><span>${t("tome")} ${v.numero} · ${esc(fmtDate(v.date_parution))}</span></div>`; }).join("")}</div>`;
@@ -2611,7 +2624,7 @@
       ${list.length ? [...semaines.entries()].map(([wk, vs]) => `<div class="plan-week">${wk === cetteSemaine ? t("thisWeek") : t("weekOf", fmtDate(wk))}</div>
         ${vs.map(v => {
           const se = v.series ?? {}, n = joursAvant(v.date_parution), e = state.coll.get(v.id) ?? {};
-          const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-S.jpg?default=false` : "");
+          const img = v.photo_url || v.couverture_url || olCouv(v, "S");
           return `<div class="plan-item ${estMaSerie(v, suivies) ? "mine" : ""}" data-pv="${v.id}">
             <div class="pc">${v.numero}${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</div>
             <div><b>${esc(se.titre ?? "")} — ${v.variante ? esc(v.variante_nom || t("variantes")[v.variante] || "") : `${t("tome")} ${v.numero}`}</b>
@@ -3733,7 +3746,7 @@
   function renderFiche(v) {
     const s = v.series ?? {};
     const e = state.coll.get(v.id) ?? { quantite: 0, souhait: false };
-    const img = v.photo_url || v.couverture_url || (v.isbn13 ? `https://covers.openlibrary.org/b/isbn/${v.isbn13}-M.jpg?default=false` : "");
+    const img = v.photo_url || v.couverture_url || olCouv(v, "M");
     const photoAMoi = !!(state.user && v.photo_url?.includes(`/photos/${state.user.id}/`));
     let date = "—";
     if (v.date_parution) {
