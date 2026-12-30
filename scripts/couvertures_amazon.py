@@ -9,7 +9,7 @@ Quand Amazon a la couverture, elle remplace celle de Google / Open Library (meil
 Chaque tome n'est testé qu'une fois (colonne volumes.amz_maj), trouvé ou non. Tomes des membres d'abord.
 Mesuré sur un échantillon fin 2026 : 97 % des tomes sans image trouvés, 100 % des tomes possédés.
 
-  python scripts/couvertures_amazon.py --max 8000
+  python scripts/couvertures_amazon.py --max 8000   (par paquets de 1000 : limite de l'API Supabase)
 """
 import argparse
 import os
@@ -39,15 +39,31 @@ def main():
     if not url or not key:
         sys.exit("❌ SUPABASE_URL et SUPABASE_SERVICE_KEY doivent être définies.")
     h = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    r = requests.post(f"{url}/rest/v1/rpc/volumes_pour_amazon", headers=h, json={"limite": a.max}, timeout=120)
-    r.raise_for_status()
-    liste = r.json()
-    print(f"🔎 {len(liste)} tomes à tester chez Amazon "
-          f"({sum(1 for v in liste if v['membres'])} chez des membres, {sum(1 for v in liste if not v['a_image'])} sans image)")
     s = requests.Session()
     s.headers.update(UA)
+    trouves, i, stop = 0, 0, False
+    # l'API Supabase renvoie 1000 lignes au plus par appel : on redemande la suite par paquets
+    # (un tome testé reçoit amz_maj, il ne revient donc pas dans le paquet suivant)
+    while i < a.max and not stop:
+        r = requests.post(f"{url}/rest/v1/rpc/volumes_pour_amazon", headers=h, json={"limite": min(1000, a.max - i)}, timeout=120)
+        r.raise_for_status()
+        liste = r.json()
+        if not liste:
+            print("🎉 plus aucun tome à tester")
+            break
+        print(f"🔎 paquet de {len(liste)} tomes "
+              f"({sum(1 for v in liste if v['membres'])} chez des membres, {sum(1 for v in liste if not v['a_image'])} sans image)")
+        n, stop = traiter(liste, s, h, url, a, i)
+        trouves += n
+        i += len(liste)
+    print(f"✅ {trouves} couvertures Amazon enregistrées ({i} tomes testés)")
+
+
+def traiter(liste, s, h, url, a, deja):
+    """Teste un paquet de tomes ; renvoie (couvertures trouvées, faut-il s'arrêter parce qu'Amazon refuse)."""
     trouves, refus = 0, 0
-    for i, v in enumerate(liste, 1):
+    for n, v in enumerate(liste, 1):
+        i = deja + n
         i10 = isbn10(v["isbn13"])
         image, bloque = None, False
         for variante in ("01", "08"):
@@ -69,7 +85,7 @@ def main():
             refus += 1
             if refus >= 5:
                 print(f"⏸️  Amazon refuse les demandes après {i - 1} tomes : suite au prochain passage")
-                break
+                return trouves, True
             time.sleep(30)
             continue
         refus = 0
@@ -81,9 +97,9 @@ def main():
         if not u.ok:
             print(f"   ⚠️  tome {v['id']} : HTTP {u.status_code}")
         if i % 500 == 0:
-            print(f"   {i}/{len(liste)} testés · {trouves} couvertures Amazon")
+            print(f"   {i} testés · {trouves} couvertures Amazon dans ce paquet")
         time.sleep(a.pause)
-    print(f"✅ {trouves} couvertures Amazon enregistrées")
+    return trouves, False
 
 
 if __name__ == "__main__":
