@@ -18,11 +18,11 @@ const json = (data: unknown, status = 200) =>
 type Tome = { titre: string; edition: string | null; editeur: string; auteur: string | null; langue: string;
               numero: number; isbn13: string; date: string | null; couverture: string | null;
               description?: string | null; prix?: number | null; devise?: string | null;
-              variante?: string | null; variante_nom?: string | null; public?: string | null; ln?: boolean };
+              variante?: string | null; variante_nom?: string | null; public?: string | null };
 
-// Light novel : éditeur qui ne publie que des romans, ou Google le classe en « Fiction » sans « Comics »
+// Light novel : éditeurs qui ne publient que des romans (les catégories Google ne sont pas assez fiables pour trancher)
 const EDITEURS_LN = /^(lumen|ofelbe)$/i;
-const estLN = (g: Tome[]) => g.some((t) => EDITEURS_LN.test(t.editeur.trim()) || t.ln);
+const estLN = (g: Tome[]) => g.some((t) => EDITEURS_LN.test(t.editeur.trim()));
 // même titre au pluriel près, entre deux sources (« Enquêtes à la cour » / « enquête à la cour ») ;
 // les chiffres et numéros (« Kingdom Hearts II » / « III ») restent distincts
 const sansPluriel = (x: string) => x.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -144,8 +144,7 @@ async function google(q: string, start = 0): Promise<Tome[]> {
     if (!isbn || !/^97[89]\d{10}$/.test(isbn)) continue;
     const t = analyseTitre(clean(`${vi.title ?? ""} ${vi.subtitle ? "- " + vi.subtitle : ""}`)) ?? analyseTitre(vi.title ?? "");
     if (!t) continue;
-    const cats = (vi.categories ?? []).join(" ");
-    out.push({ ...t, ...sansCollector(t), public: publicDe(cats), ln: /fiction/i.test(cats) && !/comic|graphic|manga/i.test(cats),
+    out.push({ ...t, ...sansCollector(t), public: publicDe((vi.categories ?? []).join(" ")),
       editeur: editeurPropre(vi.publisher ?? INCONNU), auteur: vi.authors?.[0] ?? null,
       langue: (vi.language || langueIsbn(isbn)).slice(0, 2),
       isbn13: isbn, date: /^\d{4}-\d{2}-\d{2}$/.test(vi.publishedDate ?? "") ? vi.publishedDate : null,
