@@ -1833,7 +1833,9 @@
       return c.includes(fn) || (colle.length >= 4 && c.replace(/ /g, "").includes(colle));
     });
   }
-  const cleOeuvre = x => (x.titre || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // une œuvre = même titre ET même type : le light novel « Les carnets de l'apothicaire » n'est pas rangé avec le manga du même nom
+  const cleOeuvre = x => (x.titre || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    + (x.type && x.type !== "manga" ? " · " + x.type : "");
   function regrouper(eds) {
     const m = new Map();
     for (const e of eds) { const k = cleOeuvre(e); if (!m.has(k)) m.set(k, { key: k, eds: [] }); m.get(k).eds.push(e); }

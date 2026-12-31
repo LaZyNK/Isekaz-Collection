@@ -20,6 +20,14 @@ type Tome = { titre: string; edition: string | null; editeur: string; auteur: st
               description?: string | null; prix?: number | null; devise?: string | null;
               variante?: string | null; variante_nom?: string | null; public?: string | null };
 
+// Light novel : éditeurs qui ne publient que des romans (les catégories Google ne sont pas assez fiables pour trancher)
+const EDITEURS_LN = /^(lumen|ofelbe)$/i;
+const estLN = (g: Tome[]) => g.some((t) => EDITEURS_LN.test(t.editeur.trim()));
+// même titre au pluriel près, entre deux sources (« Enquêtes à la cour » / « enquête à la cour ») ;
+// les chiffres et numéros (« Kingdom Hearts II » / « III ») restent distincts
+const sansPluriel = (x: string) => x.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .split(/[^a-z0-9]+/).filter(Boolean).map((m) => m.length > 3 ? m.replace(/[sx]$/, "") : m).join("");
+
 // Public visé (shōnen…) d'après les catégories / collections
 function publicDe(txt: string): string | null {
   const t = txt.toLowerCase();
@@ -294,14 +302,24 @@ async function enregistrer(tomes: Tome[]): Promise<number[]> {
     const mot = (s.titre.match(/[\p{L}\p{N}]{2,}/u) ?? [s.titre])[0];
     const { data: cands } = await db.from("series").select("id, titre, edition").ilike("editeur", s.editeur).eq("langue", s.langue)
       .ilike("titre", `%${mot.replace(/[%_]/g, "")}%`).limit(500);
-    let id = cands?.find((c: any) => normT(c.titre) === normT(s.titre) && normT(c.edition ?? "") === normT(s.edition ?? ""))?.id;
+    const nt = normT(s.titre), ne = normT(s.edition ?? "");
+    let id = cands?.find((c: any) => normT(c.titre) === nt && normT(c.edition ?? "") === ne)?.id
+      // au pluriel près, chez le même éditeur (« enquête » / « enquêtes »)
+      ?? cands?.find((c: any) => normT(c.edition ?? "") === ne && sansPluriel(c.titre) === sansPluriel(s.titre))?.id;
+    if (!id) {
+      // un de ces ISBN est déjà rangé dans une fiche : c'est la même série, même si Google l'écrit autrement (« … T17 »)
+      const { data: connus } = await db.from("volumes").select("serie_id").in("isbn13", g.map((x) => x.isbn13)).limit(1);
+      id = connus?.[0]?.serie_id;
+    }
+    let cree = false;
     if (!id) {
       const { data, error } = await db.from("series")
         .insert({ titre: s.titre, edition: s.edition, editeur: s.editeur, auteur: s.auteur, langue: s.langue, source: "recherche",
-                  public: g.map((x) => x.public).find(Boolean) ?? null })
+                  type: estLN(g) ? "light_novel" : "manga", public: g.map((x) => x.public).find(Boolean) ?? null })
         .select("id").single();
       if (error) { console.log("serie", error.message); continue; }
       id = data.id;
+      cree = true;
     }
     ids.push(id);
     const { data: deja } = await db.from("volumes").select("numero, variante, variante_nom").eq("serie_id", id);
@@ -317,7 +335,10 @@ async function enregistrer(tomes: Tome[]): Promise<number[]> {
         variante: t.variante ?? null, variante_nom: t.variante_nom ?? null });
     }
     // un par un : un ISBN déjà connu ailleurs ne bloque pas les autres
-    for (const l of lignes) await db.from("volumes").insert(l);
+    let ajoutes = 0;
+    for (const l of lignes) { const { error } = await db.from("volumes").insert(l); if (!error) ajoutes++; }
+    // fiche toute neuve dont aucun tome n'a pu être ajouté (tous déjà ailleurs) : on ne laisse pas une fiche vide
+    if (cree && !ajoutes) { await db.from("series").delete().eq("id", id); ids.pop(); }
   }
   return ids;
 }
